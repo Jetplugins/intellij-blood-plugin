@@ -1,11 +1,23 @@
 # Blood Pro
 
-Kotlin plugin for Blood on IntelliJ Platform 2025.2 and newer. Requires Red Hat LSP4IJ. This is a development preview targeting Blood 0.0.23.
+A Kotlin plugin for developing [Blood](https://blood-lang.org/) packages in IntelliJ Platform IDEs 2025.2 and newer. This development preview targets Blood 0.0.23 and requires Red Hat LSP4IJ.
 
-Open `samples/hello` as a trusted project. In **Settings → Languages & Frameworks → Blood**, select a compiler or install the checksum-pinned distribution. The plugin discovers installations under ~/.blood/bin and on PATH. The official language server runs through `blood lsp`.
+![Blood completion in IntelliJ IDEA](docs/screenshots/completion.png)
 
-Use **Run → Edit Configurations → Blood** for commands including run, build, test, lint and pkg. Use **Reformat Code** with native formatting or configure a stdin/stdout formatter. LLDB debugging requires an adapter supporting --connection and a package entry point.
+## Try the sample
 
-## Development
+1. Install Red Hat LSP4IJ. Launch the development IDE with `./gradlew runIde` or install the local ZIP from `./gradlew developmentZip`.
+2. Open `samples/hello` as a trusted project. In **Settings → Languages & Frameworks → Blood**, choose a compiler or install the checksum-pinned release. Blood Pro also detects installations under ~/.blood/bin and on PATH.
+3. Open `main.blood`. Invoke completion, navigate to `greet`, or use **Refactor → Rename**. Use the gutter to run the entry point or a test.
+4. For debugging, install LLDB DAP. On macOS the default is `xcrun lldb-dap`. Set a breakpoint on line 8 and debug the Blood run configuration.
+5. Use **New → Blood Package** in the Project view to create a package or workspace. Use **Run → Edit Configurations → Blood** for additional commands including check, build, test, bench, lint, pkg and toolchain.
 
-Use JDK 21 and JDK 25 for the UI Driver process. Run `./gradlew check verifyPluginStructure`, `./gradlew integrationTest` and `./gradlew verifyPlugin`. Launch the development sandbox with `./gradlew runIde`. Protected commercial artifacts are built by `./gradlew buildPlugin`. The Marketplace product code is provisional. Do not distribute test fixtures.
+Use **Reformat Code** for native spacing and indentation. The settings page also accepts a formatter that reads source on stdin and returns formatted code on stdout.
+
+[Editor](docs/screenshots/editor.png) · [Settings](docs/screenshots/settings.png) · [Compact settings](docs/screenshots/long-path.png) · [Test runner](docs/screenshots/tests.png) · [Debugger](docs/screenshots/debug.png)
+
+## Verification and distribution
+
+Read the [verification guide and coverage limits](docs/verification.md) before using the preview on a large workspace. JDK 21 is required for the build and JDK 25 for UI Driver. Run `./gradlew check verifyPluginStructure verifyPlugin` and `./gradlew integrationTest`.
+
+The protected distribution is built by `./gradlew buildPlugin`. Register and confirm the Marketplace product code before publishing. Keep the development build and UI test fixture local.

@@ -10,9 +10,9 @@
  LP='(' RP=')' LB='{' RB='}' LS='[' RS=']' DOT='.' COMMA=',' COLON=':' AT='@' ]
 }
 file ::= item*
-private item ::= function | declaration | namespace_decl | attribute | test_case | block | arguments | array | usage | NUMBER | STRING | KEYWORD | OPERATOR | COMMA | COLON | DOT
+private item ::= function | declaration | namespace_decl | attribute | test_case | block | arguments | array | usage | NUMBER | path_literal | KEYWORD | OPERATOR | COMMA | COLON | DOT
 function ::= FN (usage DOT)* binding arguments? {pin=1}
-declaration ::= (STRUCT | TRAIT | ENUM | TYPE | CONST | LET | FOR) binding {pin=1}
+declaration ::= (STRUCT | TRAIT | ENUM | TYPE | CONST | LET | FOR) (binding | arguments | DOT usage arguments?) {pin=1}
 namespace_decl ::= NAMESPACE binding (DOT binding)* {pin=1}
 attribute ::= AT usage (DOT usage)* arguments? {pin=1}
 test_case ::= TEST STRING block {pin=1}
@@ -21,3 +21,4 @@ arguments ::= LP item* RP {pin=1}
 array ::= LS item* RS {pin=1}
 binding ::= ID {mixin="dev.jetplugins.blood.NameNode"}
 usage ::= ID {mixin="dev.jetplugins.blood.NameNode"}
+path_literal ::= STRING {mixin="dev.jetplugins.blood.ManifestString"}

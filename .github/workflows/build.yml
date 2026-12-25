@@ -34,6 +34,7 @@ jobs:
       - run: python scripts/toolchain.py
       - name: Check protected plugin and test IntelliJ 2025.2
         run: ./gradlew check verifyPluginStructure
+      - run: python scripts/test_lsp.py
       - name: Exercise official Blood tools
         working-directory: samples/hello
         shell: bash
@@ -45,6 +46,8 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a -s '-screen 0 1600x1000x24' ./gradlew integrationTest
       - name: UI Driver on native desktop
+        env:
+          BLOOD_DEBUG_TEST: ${{ runner.os == 'macOS' }}
         if: runner.os != 'Linux'
         run: ./gradlew integrationTest
       - name: Verify APIs on 2025.2

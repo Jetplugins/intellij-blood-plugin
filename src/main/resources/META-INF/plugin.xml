@@ -18,7 +18,7 @@
     <gotoSymbolContributor implementation="dev.jetplugins.blood.Symbols"/>
     <gotoClassContributor implementation="dev.jetplugins.blood.Classes"/>
     <projectConfigurable parentId="language" id="dev.jetplugins.blood.settings" displayName="Blood" instance="dev.jetplugins.blood.Toolchains"/>
-    <lang.foldingBuilder language="Blood" implementationClass="com.redhat.devtools.lsp4ij.features.foldingRange.LSPFoldingRangeBuilder"/>
+    <lang.foldingBuilder language="Blood" implementationClass="dev.jetplugins.blood.Folding"/>
     <lang.psiStructureViewFactory language="Blood" implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
     <lang.formatter language="Blood" implementationClass="dev.jetplugins.blood.NativeFormatter"/>
     <formattingService implementation="dev.jetplugins.blood.ExternalFormatter" order="first"/>
@@ -27,6 +27,13 @@
     <configurationType implementation="dev.jetplugins.blood.RunType"/>
     <runConfigurationProducer implementation="dev.jetplugins.blood.Producer"/>
     <runLineMarkerContributor language="Blood" implementationClass="dev.jetplugins.blood.Gutter"/>
+    <localInspection language="Blood" shortName="BloodDeclarations" displayName="Conflicting or incomplete declarations" groupName="Blood" enabledByDefault="true" level="WARNING" implementationClass="dev.jetplugins.blood.DeclarationInspection"/>
+    <localInspection language="Blood" shortName="BloodSimplify" displayName="Unnecessary parentheses" groupName="Blood" enabledByDefault="true" level="WEAK WARNING" implementationClass="dev.jetplugins.blood.SimplifyInspection"/>
+    <lang.namesValidator language="Blood" implementationClass="dev.jetplugins.blood.BloodNames"/>
+    <lang.refactoringSupport language="Blood" implementationClass="dev.jetplugins.blood.Refactorings"/>
+    <inlineActionHandler implementation="dev.jetplugins.blood.Inline"/>
+    <renamePsiElementProcessor implementation="dev.jetplugins.blood.Rename" order="first"/>
+    <externalAnnotator language="Blood" implementationClass="dev.jetplugins.blood.Lint"/>
  </extensions>
  <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
     <debugAdapterServer id="blood-debug" name="Blood" factoryClass="dev.jetplugins.blood.DebugFactory"/>
@@ -34,6 +41,9 @@
     <languageMapping language="Blood" languageId="blood" serverId="blood-lsp"/>
  </extensions>
  <actions>
+    <action id="Blood.NewPackage" class="dev.jetplugins.blood.CreatePackage" text="Blood Package…" icon="/blood.svg">
+      <add-to-group group-id="NewGroup" anchor="last"/>
+    </action>
     <action id="Blood.Settings" class="dev.jetplugins.blood.OpenSettings" text="Blood Settings…">
       <add-to-group group-id="ToolsMenu" anchor="last"/>
     </action>

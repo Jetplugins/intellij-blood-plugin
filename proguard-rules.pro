@@ -24,3 +24,5 @@
 # First-party Blood warnings are deliberately not suppressed.
 -dontwarn com.**,org.**,kotlin.**,kotlinx.**,java.**,javax.**,jdk.**,sun.**,io.ktor.**
 -dontnote
+-keep class dev.jetplugins.blood.DeclarationInspection { *; }
+-keep class dev.jetplugins.blood.SimplifyInspection { *; }

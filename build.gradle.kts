@@ -255,6 +255,10 @@ fun org.gradle.api.tasks.testing.Test.configureBloodUiDriver() {
     // 263 Starter loads MultiRoutingFsPath when extracting Linux IDE archives.
     // Its BasicFileAttributesHolder interface is in this JDK-internal package.
     jvmArgs("--add-exports=java.base/sun.nio.fs=ALL-UNNAMED")
+    inputs.file(prepareObfuscatedUiTestPlugin.flatMap { it.outputArchive })
+    inputs.property("debug", providers.environmentVariable("BLOOD_DEBUG_TEST").orElse("false"))
+    inputs.property("gallery", providers.environmentVariable("BLOOD_SCREENSHOTS").orElse("false"))
+    outputs.upToDateWhen { false }
     dependsOn(prepareObfuscatedUiTestPlugin)
     testClassesDirs = integrationTestSourceSet.output.classesDirs
     classpath = integrationTestSourceSet.runtimeClasspath
@@ -271,9 +275,9 @@ fun org.gradle.api.tasks.testing.Test.configureBloodUiDriver() {
     }
     maxParallelForks=1
     // Each scenario starts a fresh IDE (~90 seconds on cold hosted runners).
-    // The full CLion suite can take more than an hour on hosted runners.
+
     failFast = providers.gradleProperty("blood.ui.failFast").getOrElse("true").toBoolean()
-    timeout.set(Duration.ofMinutes(75))
+    timeout.set(Duration.ofMinutes(30))
 }
 
 tasks.register<Test>("integrationTest") { configureBloodUiDriver() }
@@ -301,8 +305,16 @@ fun JavaExec.configureBloodFormatter(checkOnly: Boolean) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
     args("--kotlinlang-style")
     if (checkOnly) args("--dry-run", "--set-exit-if-changed")
-    args(fileTree("src/main/kotlin") { include("**/*.kt") }.files.sorted().map { it.absolutePath })
+    args(fileTree("src") { include("**/*.kt") }.files.sorted().map { it.absolutePath })
 }
 tasks.register<JavaExec>("formatKotlin") { configureBloodFormatter(false) }
 tasks.register<JavaExec>("checkKotlinFormatting") { configureBloodFormatter(true) }
 tasks.buildSearchableOptions { enabled = false }
+
+// Separate, locally installable development build. Never an input to publication.
+tasks.register<Zip>("developmentZip") {
+    group = "build"
+    archiveFileName.set("blood-pro-development.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("development-plugin"))
+    from(prepareDevelopmentPluginJar.flatMap { it.outputJar }) { into("Blood Pro/lib") }
+}
