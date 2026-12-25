@@ -1,10 +1,11 @@
 import org.jetbrains.intellij.platform.gradle.extensions.intellijPlatform
 
-rootProject.name = "IntelliJ Platform Plugin Template"
+rootProject.name = "Blood Pro"
 
 pluginManagement {
     plugins {
-        id("org.jetbrains.kotlin.jvm") version "2.4.21"
+        id("org.jetbrains.intellij.platform.grammarkit") version "2.20.1"
+        id("org.jetbrains.kotlin.jvm") version "2.5.0"
         id("org.jetbrains.changelog") version "2.5.0"
     }
 }
@@ -16,6 +17,7 @@ plugins {
 
 @Suppress("UnstableApiUsage")
 dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     // Configure all projects' repositories
     repositories {
         mavenCentral()
@@ -23,6 +25,7 @@ dependencyResolutionManagement {
         // IntelliJ Platform Gradle Plugin Repositories Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-repositories-extension.html
         intellijPlatform {
             defaultRepositories()
+            snapshots()
         }
     }
 }
