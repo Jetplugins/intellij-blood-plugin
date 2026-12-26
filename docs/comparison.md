@@ -1,36 +1,63 @@
-# Blood plugin comparison
+# Blood plugins for IntelliJ IDEA
 
-Reviewed 27 December 2026. Blood Pro is the local development preview. The three other columns use the approved versions listed by JetBrains and the capabilities documented in their public projects. A dash means the reviewed material did not establish support. No competitor binaries were run. This comparison measures feature coverage and records local correctness checks. It cannot establish relative latency, usability or accuracy across all four products.
+Reviewed 27 December 2026. [Read the comparison without tables](comparison-no-tables.md).
 
-| Capability | Blood Pro | [Blood](https://plugins.jetbrains.com/plugin/37683-blood) | [Blood Language](https://plugins.jetbrains.com/plugin/37676-blood-language) | [bloodlines](https://plugins.jetbrains.com/plugin/37719-bloodlines) |
+Blood Pro is a development preview. The other three versions are approved JetBrains Marketplace releases. The comparison uses Blood Pro’s implementation and local tests alongside the other authors’ listings and documentation. We did not run the other plugins. A dash means the sources do not establish support. Where an author explicitly rules out a feature, the entry says so.
+
+## Choosing a plugin
+
+| Plugin | Version | Minimum platform | Where it fits |
+| --- | --- | --- | --- |
+| **Blood Pro** | 2026.1.1 preview | 2025.2 | You want to edit, reformat, change signatures and debug in one IDE. |
+| [Blood](https://plugins.jetbrains.com/plugin/37683-blood) | 0.1.0 | 2025.3 | You want syntax highlighting and the official language server in an IDE with LSP support. |
+| [Blood Language](https://plugins.jetbrains.com/plugin/37676-blood-language) | 1.146 | 2026.2 | You want installed library navigation, usage counts and compiler feedback on save. |
+| [bloodlines](https://plugins.jetbrains.com/plugin/37719-bloodlines) | 1.1.1 | 2026.3 | You want native type inference and extraction without running a language server. |
+
+## Editing and navigation
+
+| Feature | Blood Pro | Blood | Blood Language | bloodlines |
 | --- | --- | --- | --- | --- |
-| Version | 2026.1.1 preview | 0.1.0 | 1.146 | 1.1.1 |
-| Earliest platform | 2025.2 | 2025.3 | 2026.2 | 2026.3 |
-| Language services | Native analysis and Red Hat LSP4IJ | JetBrains LSP where supported | Native and saved-file compiler checks | Native |
-| Highlighting | Tokens, semantic roles, syntax errors, live compiler diagnostics | Tokens and LSP diagnostics | Tokens, interpolation, compiler diagnostics | Tokens, semantic roles, syntax and duplicates |
-| P0 expression parsing | Full expression tree alongside Grammar-Kit navigation | — | Structural | Full expression tree |
-| P0 type inference | Generic substitution, calls, patterns and member chains | — | Scopes and simple types | Generic and expression inference |
-| P0 corpus | 6,135 release files and 970 application files | — | Examples | Release corpus |
-| P0 Rename | Capture and collision checks, coordinated operations and shorthand | — | Coordinated operations and conflict checks | Coordinated operations and conflict checks |
-| P0 Safe Delete | Usage-aware checks for fields, parameters, companions and private declarations | — | Usage review | Usage and safety analysis |
-| P1 interpolation | Expressions, nested strings, coloring, resolution, completion and rename | Coloring | Coloring and references | Expression trees and references |
-| P1 completion while indexing | Native member suggestions and local documentation | — | Native completion | Native fallback index |
-| P1 Extract Function | Captures, companion placement, service and failure clauses, preview and compiler validation of effects | — | — | Captures, companions and effects |
-| P1 Introduce Variable | Selected or equivalent occurrences | — | — | Selected or equivalent occurrences |
-| P1 test support | Test and property gutters, result tree, source links, status icons, assertion diffs and exact reruns | — | Test gutters, status, tree, navigation and reruns | Test and property gutters, tree, navigation and reruns |
-| P1 contextual and raw identifiers | Contextual coloring, declarations, lookup and rename | — | — | Contextual parsing and raw names |
-| P2 documentation | Markdown and specialized types at usage | Server hover | Contract and documentation comments | Markdown and inferred types |
-| P2 New File | Nearby namespaces, enclosing package and directory fallback | New File | Namespace template | Namespace template |
-| P2 toolchains | Detection, verified bootstrap and explicit installation of a manifest pin | Detection | Installed compiler | Detection and explicit installation |
-| Navigation | References, symbols, classes, usage counts and hierarchies | LSP navigation | References, symbols, classes and usage counts | References, symbols and classes |
-| Standard library | Installed signatures, offline compiler definitions and package paths | Server-dependent | Installed library | Native built-in knowledge |
-| Additional refactorings | Change Signature, Introduce Parameter, Inline, same-namespace Move and Extract Trait with restrictions | — | — | — |
-| Formatting | Native and external formatter | Indentation | Indentation | Indentation |
-| Run and debug | Run, test, build, LLDB DAP, conditional breakpoints, watches and type renderers | — | Run and test | Run and test |
+| Analysis | Native parser plus Red Hat LSP4IJ | Optional JetBrains LSP | Native analysis plus `blood check` | Native analysis |
+| Syntax and highlighting | Full expression tree, semantic colors, contextual and raw names | Tokens, customizable colors | Structural syntax and code coloring | Full expression tree, semantic colors, contextual and raw names |
+| String interpolation | Nested expressions, completion, navigation and rename | Nested highlighting | Highlighting and references | Nested expressions, navigation and rename |
+| Completion and types | Generics, member chains, fields and variants | — | Names, namespaces and members using simple types | Generics, member chains, fields and variants |
+| During indexing | Local completion and documentation | — | — | Fallback project index |
+| Quick documentation | Markdown and specialized types at the cursor | Server hover | Signatures, contracts and comments | Markdown and inferred types |
+| Navigation | Usages, symbols, classes, usage counts, call and type hierarchies | Server navigation | Usages, symbols, classes and usage counts | Usages, symbols and classes |
+| Standard library | Installed signatures, definitions and package paths | Server-dependent | Installed library completion, navigation and docs | Built-in types and operations |
+| Diagnostics | Syntax checks, inspections, live server errors and optional lint on save | Server errors | Syntax checks and compiler errors on open or save | Syntax and duplicates while editing, compiler errors on run |
+| Formatting | Native Reformat Code or an external formatter | Indentation | Indentation only | Indentation only |
+
+## Refactoring
+
+| Feature | Blood Pro | Blood | Blood Language | bloodlines |
+| --- | --- | --- | --- | --- |
+| Rename | Detects conflicts and capture, handles shorthand fields and related implementations | — | Checks conflicts and coordinates implementations | Checks conflicts, shorthand fields and implementations |
+| Safe Delete | Checks usages of fields, parameters, companion functions and private declarations | — | Previews usages | Checks usages, callers and implementations |
+| Introduce Variable | Selected or equivalent occurrences | — | Unavailable | Selected or equivalent occurrences |
+| Extract Function | Infers inputs, result, services and failures. Previews changes and checks effects with the compiler | — | — | Infers inputs, result, services and failures |
+| Change Signature | Updates callers and previews edits across files | — | — | — |
+| Other transformations | Introduce Constant or Parameter, Inline, Move within a namespace, Extract Trait | — | — | — |
+
+Blood Pro limits some transformations to the current package. For example, Change Signature can reorder parameters and update sibling files. It preserves `move` and `mut` and checks those changes with the compiler. See [refactoring limits](verification.md#coverage-and-limits).
+
+## Projects, tests and debugging
+
+| Feature | Blood Pro | Blood | Blood Language | bloodlines |
+| --- | --- | --- | --- | --- |
+| New file | Nearby namespace, package or directory fallback | Package namespace | Namespace template | Nearby namespace or package |
+| New project | Native executable, library and workspace wizard | — | — | Application, library or workspace via `blood new` |
+| Toolchain | Detection, checksum-verified bootstrap and explicit installation of a project pin | Detection | Uses installed compiler | Detection and explicit installation of a pinned release |
+| Run configurations | Programs, tests, builds and compiler commands | — | Programs and tests | Programs, tests and compiler commands |
+| Test actions | Run `test` and `prop` from the gutter, see status | — | Run individual tests or a file, see status | Run `test`, `prop`, files and directories |
+| Test results | Source links, assertion diffs and exact-name reruns | — | Source links and failed-test reruns | Source links, assertion diffs and failed-test reruns |
+| Debugging | LLDB DAP, conditional breakpoints, watches and type summaries | — | — | Unavailable |
 
 The detailed feature descriptions come from [Blood](https://github.com/mhartington/idea-blood#features), [Blood Language](https://github.com/jonnyzzz/ij-blood#features) and [bloodlines](https://github.com/SkanaviLabs/bloodlines/tree/f943b3ce2eb0cb4843066ff06a622cade72f0430#features). Blood Pro incorporates adapted Apache-licensed bloodlines code for its expression engine. See [attribution and changes](../THIRD_PARTY_NOTICES.md).
 
 ## Repository checks
+
+Blood Pro parsed **7,105 files with zero syntax errors**. The editor found no warnings or errors in the 14 files changed by the four renames.
 
 Each file was parsed in both IntelliJ syntax trees. The fixtures require a round trip after normalizing CRLF and zero syntax error elements. Each rename starts from a resolved reference, invokes IntelliJ Rename and checks the updated references. The declaration file is highlighted before and after. Every changed caller file is highlighted after the edit. The four local inspections are enabled and the threshold includes weak warnings. The parser sweep does not run inspections or compiler checks on every file.
 

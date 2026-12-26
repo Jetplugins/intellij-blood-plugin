@@ -1,10 +1,12 @@
 # Blood Pro
 
-A Kotlin plugin for developing [Blood](https://blood-lang.org/) packages in IntelliJ Platform IDEs 2025.2 and newer. This development preview targets Blood 0.0.23 and requires Red Hat LSP4IJ.
+Blood Pro brings code completion, cross-file refactoring, testing and LLDB debugging to Blood projects in IntelliJ IDEA. Its native parser and type inference work without a compiler. Connect the [Blood](https://blood-lang.org/) toolchain for live diagnostics, standard library navigation and compiler checks on selected refactorings.
+
+This Kotlin development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23. It requires Red Hat LSP4IJ.
 
 ![Blood completion in IntelliJ IDEA](docs/screenshots/completion.png)
 
-See the [four-plugin comparison and repository checks](docs/comparison.md) for feature coverage and test scope.
+Compare the four Blood plugins [in tables](docs/comparison.md) or [without tables](docs/comparison-no-tables.md). See the [repository checks](docs/comparison.md#repository-checks) for validation details.
 
 ## Try the sample
 
