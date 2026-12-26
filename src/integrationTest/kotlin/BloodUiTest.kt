@@ -53,6 +53,7 @@ priv fn total(mut price: u64, move quantity: Vec<u64>) -> u64 {
             root.resolve("invoice.blood"),
             """namespace hello
 
+/// Calculate the invoice total.
 priv fn invoice() -> u64 {
     let price = 20u64
     let quantity = Vec.new<u64>()
@@ -139,6 +140,18 @@ priv fn invoice() -> u64 {
                     driver.withContext(OnDispatcher.EDT) { frame.toFront() }
                     editor.setFocus()
                     capture("editor", component)
+                    if (System.getenv("BLOOD_SCREENSHOTS") == "true") {
+                        driver.invokeAction(
+                            "FileStructurePopup",
+                            now = false,
+                            component = editor.component,
+                        )
+                        capture("outline", component)
+                        @Suppress("OPT_IN_USAGE")
+                        keyboard { key(java.awt.event.KeyEvent.VK_ESCAPE) }
+                        Thread.sleep(500)
+                        editor.setFocus()
+                    }
                     editor.moveCaretToOffset(editor.text.lastIndexOf("greet()") + 3)
                     driver.invokeAction("CodeCompletion", now = false, component = editor.component)
                     waitFor("Blood completion", 30.seconds) { completionList().present() }
@@ -375,6 +388,27 @@ priv fn invoice() -> u64 {
                     waitFor("Declaration migrated", 60.seconds) {
                         pricing.text.contains("total(move quantity: Vec<u64>, mut price: u64)")
                     }
+                    driver.invokeAction("SaveAll", component = pricing.component)
+                    waitFor("Both changes saved", 20.seconds) {
+                        Files.readString(root.resolve("pricing.blood"))
+                            .contains("total(move quantity: Vec<u64>, mut price: u64)") &&
+                            Files.readString(root.resolve("invoice.blood"))
+                                .contains("total(move quantity, mut price)")
+                    }
+                    if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
+                        val compiler =
+                            ProcessBuilder("blood", "check")
+                                .directory(root.toFile())
+                                .redirectErrorStream(true)
+                                .start()
+                        if (!compiler.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+                            compiler.destroyForcibly()
+                            error("Checking the migrated package timed out")
+                        }
+                        check(compiler.exitValue() == 0) {
+                            compiler.inputStream.bufferedReader().readText()
+                        }
+                    }
                 }
                 openFile("invoice.blood", singleProject(), waitForCodeAnalysis = false)
                 ideFrame {
@@ -382,6 +416,20 @@ priv fn invoice() -> u64 {
                     waitFor("Caller migrated", 20.seconds) {
                         invoice.text.contains("total(move quantity, mut price)")
                     }
+                    if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
+                        driver.invokeAction("HideAllWindows", component = invoice.component)
+                    }
+                    driver.withContext(OnDispatcher.EDT) {
+                        driver.cast(component, Window::class).setBounds(60, 55, 920, 540)
+                        driver.cast(invoice.editor, BloodEditor::class).setFontSize(18)
+                    }
+                    invoice.setFocus()
+                    invoice.moveCaretToOffset(invoice.text.indexOf("\npriv fn invoice"))
+                    driver.invokeAction("EditorEnter", component = invoice.component)
+                    waitFor("Documentation comment continues", 15.seconds) {
+                        invoice.text.contains("invoice total.\n/// ")
+                    }
+                    capture("editing", component)
                 }
                 if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
                     openFile("main.blood", singleProject(), waitForCodeAnalysis = false)

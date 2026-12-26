@@ -9,60 +9,36 @@ import com.intellij.psi.*
 internal fun ManifestString.interpolations(): List<PsiReference> {
     val source = text
     if (!source.startsWith('"') || '$' !in source) return emptyList()
-    val result = mutableListOf<PsiReference>()
-    var at = 0
-    while (at < source.length) {
-        if (source[at++] != '$') continue
-        if (source.getOrNull(at) == '$') {
-            at++
-            continue
-        }
-        val braces = source.getOrNull(at) == '{'
-        if (braces) at++
-        val limit =
-            if (braces) source.indexOf('}', at).takeIf { it >= at } ?: break else source.length
-        while (at < limit) {
-            val c = source[at]
-            if (!c.isLetter() && c != '_') {
-                if (!braces) break
-                at++
-                continue
-            }
-            val start = at++
-            while (at < limit && (source[at].isLetterOrDigit() || source[at] == '_')) at++
-            val name = source.substring(start, at)
-            if (source[start - 1] != '.' && valid(name)) {
-                result +=
-                    object : PsiReferenceBase<ManifestString>(this, TextRange(start, at), true) {
-                        override fun resolve(): PsiElement? {
-                            val visible = ScopeResolver.visible(element).filter { it.name == name }
-                            return visible.firstOrNull { it.isLocal }
-                                ?: visible.singleOrNull {
-                                    it.containingFile.ns(it.textOffset) ==
-                                        element.containingFile.ns(element.textOffset)
-                                }
-                        }
-
-                        override fun handleElementRename(newElementName: String): PsiElement {
-                            require(valid(newElementName))
-                            val next =
-                                element.text.replaceRange(
-                                    rangeInElement.startOffset,
-                                    rangeInElement.endOffset,
-                                    newElementName,
-                                )
-                            val replacement =
-                                PsiFileFactory.getInstance(element.project)
-                                    .createFileFromText("text.blood", BloodFileType, next)
-                            element.firstChild.replace(replacement.firstChild.firstChild)
-                            return element
-                        }
+    val scan = StringScan(source)
+    scan.quoted(0)
+    return scan.identifiers.map { range ->
+        val name = range.substring(source)
+        object : PsiReferenceBase<ManifestString>(this, range, true) {
+            override fun resolve(): PsiElement? {
+                val visible = ScopeResolver.visible(element, name).filter { it.name == name }
+                return visible.firstOrNull { it.isLocal }
+                    ?: visible.singleOrNull {
+                        it.containingFile.ns(it.textOffset) ==
+                            element.containingFile.ns(element.textOffset)
                     }
             }
-            if (!braces) break
+
+            override fun handleElementRename(newElementName: String): PsiElement {
+                require(valid(newElementName))
+                val next =
+                    element.text.replaceRange(
+                        rangeInElement.startOffset,
+                        rangeInElement.endOffset,
+                        newElementName,
+                    )
+                val replacement =
+                    PsiFileFactory.getInstance(element.project)
+                        .createFileFromText("text.blood", BloodFileType, next)
+                element.firstChild.replace(replacement.firstChild.firstChild)
+                return element
+            }
         }
     }
-    return result
 }
 
 internal class ManifestGlob(

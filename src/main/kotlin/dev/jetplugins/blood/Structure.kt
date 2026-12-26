@@ -4,6 +4,8 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.ui.*
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.*
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.ui.dsl.builder.*
 import dev.jetplugins.blood.generated.BloodTypes as T
 
@@ -64,6 +66,17 @@ object Structure {
                 range.substring(n.containingFile.text).contains("@")
         )
             return null
+        if (
+            ReferencesSearch.search(n, GlobalSearchScope.projectScope(n.project)).findFirst() !=
+                null
+        )
+            return null
+        if (
+            n.kind in typeKinds &&
+                (Conformance.parents(n).isNotEmpty() || Conformance.children(n).isNotEmpty())
+        )
+            return null
+        // Leave unresolved occurrences alone until the compiler can prove they are unrelated.
         val occurrence = Regex("""(?<!\w)""" + Regex.escape(n.name) + """(?!\w)""")
         return range.takeIf {
             n.containingFile.packageFiles().all { file ->

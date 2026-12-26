@@ -256,6 +256,10 @@ object Transform {
         ) {
             "Extract from a function without attached attributes or documentation"
         }
+        if (function)
+            CallExtraction.extract(file, range, name, insertion)?.let {
+                return it
+            }
         val params = linkedMapOf<String, String>()
         if (!literal.matches(value)) {
             require(function && value.matches(Regex("""\w+(?:\s*[+*\/-]\s*\w+)*"""))) {
@@ -264,10 +268,10 @@ object Transform {
             for (use in file.names().filter { range.contains(it.textRange) }) {
                 val decl = use.target()
                 val marker = (if (decl?.kind == "let") decl.parent else decl)?.nextCode()
-                val type = marker?.nextCode()?.text
+                val type = decl?.let { MemberTypes.binding(it, ScopeResolver.visible(use)) }
                 require(
                     decl?.kind in listOf("let", "parameter") &&
-                        marker?.text == ":" &&
+                        marker?.text in setOf(":", "=") &&
                         type in numbers
                 ) {
                     "Give captured parameters and locals explicit numeric types"
@@ -435,6 +439,15 @@ class Rename : com.intellij.refactoring.rename.RenamePsiElementProcessor() {
 
     override fun substituteElementToRename(element: PsiElement, editor: Editor?) = element.target()
 
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+    ) {
+        val n = element as? NameNode ?: return
+        for (other in n.operationGroup()) if (other != n) allRenames[other] = newName
+    }
+
     override fun findExistingNameConflicts(
         element: PsiElement,
         newName: String,
@@ -442,13 +455,24 @@ class Rename : com.intellij.refactoring.rename.RenamePsiElementProcessor() {
     ) {
         if (!valid(newName)) conflicts.putValue(element, "Invalid Blood identifier")
         val n = element as? NameNode ?: return
-        val existing = if (n.isLocal) n.containingFile.names() else ScopeResolver.globals(n.project)
+        val existing =
+            when {
+                n.ownerBlock() != null && !n.isLocal ->
+                    (n.operationGroup() + n).distinct().flatMap { member ->
+                        member.containingFile.names().filter {
+                            it.ownerBlock() == member.ownerBlock()
+                        }
+                    }
+                n.isLocal -> n.containingFile.names()
+                else -> DeclarationIndex.named(n.project, newName)
+            }
         existing
             .filter {
                 it != n &&
                     it.kind != null &&
                     it.name == newName &&
                     (n.isLocal ||
+                        n.ownerBlock() != null ||
                         it.containingFile.ns(it.textOffset) == n.containingFile.ns(n.textOffset))
             }
             .forEach {

@@ -33,7 +33,7 @@ object Types {
 }
 
 val keywords =
-    "namespace pub priv fn struct enum type trait impl const let test for in if else match is where while loop break return continue move mut view linear needs fails fail catch requires ensures provide from true false assert as extern unsafe service"
+    "namespace pub priv fn struct enum type trait impl const let test for in if else match is where while loop break return continue move mut view linear needs fails fail catch requires ensures provide from true false assert as extern unsafe service layer"
         .split(" ")
 val primitives =
     "u8 u16 u32 u64 i8 i16 i32 i64 f32 f64 bool str Vec Box Option Result Map".split(" ")
@@ -46,6 +46,8 @@ private val tokens by lazy {
         "struct" to T.STRUCT,
         "enum" to T.ENUM,
         "trait" to T.TRAIT,
+        "service" to T.SERVICE,
+        "layer" to T.LAYER,
         "const" to T.CONST,
         "type" to T.TYPE,
         "let" to T.LET,
@@ -112,18 +114,13 @@ class BloodLexer : LexerBase() {
             consume { it != '\n' && it != '\r' }
             return Types.comment
         }
-        if (c == '"' && at() == '"' && at(1) == '"') {
-            end += 2
-            while (end < limit) {
-                if (at() == '"' && at(1) == '"' && at(2) == '"') {
-                    end += 3
-                    return T.STRING
-                }
-                if (source[end++] == '\\' && end < limit) end++
-            }
-            return TokenType.BAD_CHARACTER
+        if (c == '"') {
+            val scan = StringScan(source, limit)
+            val complete = scan.quoted(start)
+            end = scan.end
+            return if (complete) T.STRING else TokenType.BAD_CHARACTER
         }
-        if (c == 'b' && at() == '"') {
+        if ((c == 'b' || c == 'c') && at() == '"') {
             end++
             while (end < limit) {
                 when (source[end++]) {

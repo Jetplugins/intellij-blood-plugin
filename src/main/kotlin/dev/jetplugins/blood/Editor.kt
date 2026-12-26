@@ -43,7 +43,7 @@ class BloodHighlighting : SyntaxHighlighterBase() {
                 else ->
                     if (tokenType == T.KEYWORD || tokenType.toString() in keywords) C.KEYWORD
                     else null
-            }
+            }?.let(BloodColors::forKey)
         )
 }
 
@@ -54,13 +54,23 @@ class HighlightFactory : SyntaxHighlighterFactory() {
 
 class Semantic : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+        if (
+            element is ManifestString && element.text.startsWith('"') && element.textContains('\\')
+        ) {
+            val scan = StringScan(element.text)
+            scan.quoted(0)
+            for (range in scan.invalid) holder
+                .newAnnotation(HighlightSeverity.ERROR, "Invalid escape sequence")
+                .range(range.shiftRight(element.textOffset))
+                .create()
+        }
         if (element is ManifestString && element.textContains('$')) {
             for (ref in element.interpolations()) {
                 if (ref.resolve() != null)
                     holder
                         .newSilentAnnotation(HighlightSeverity.INFORMATION)
                         .range(ref.rangeInElement.shiftRight(element.textOffset))
-                        .textAttributes(C.LOCAL_VARIABLE)
+                        .textAttributes(BloodColors.forKey(C.LOCAL_VARIABLE))
                         .create()
             }
         }
@@ -81,7 +91,10 @@ class Semantic : Annotator {
                 kind != null -> C.LOCAL_VARIABLE
                 else -> return
             }
-        holder.newSilentAnnotation(HighlightSeverity.INFORMATION).textAttributes(color).create()
+        holder
+            .newSilentAnnotation(HighlightSeverity.INFORMATION)
+            .textAttributes(BloodColors.forKey(color))
+            .create()
     }
 }
 
@@ -104,13 +117,16 @@ class Completion : CompletionContributor() {
                         )
                     val path = qualifier(place)
                     val visible = ScopeResolver.visible(place)
-                    val type = receiverType(visible, path)
+                    val inferred = MemberTypes.receiver(place, visible)
+                    val type = inferred?.let(MemberTypes::base) ?: receiverType(visible, path)
                     val members =
-                        place.project.libraryMembers(path).ifEmpty {
-                            if (type != path || type in primitives)
-                                place.project.libraryMembers(standardOwner(type))
-                            else emptyList()
-                        }
+                        (if (path.isEmpty() && member) emptyList()
+                            else place.project.libraryMembers(path))
+                            .ifEmpty {
+                                if (type != path || type in primitives)
+                                    place.project.libraryMembers(standardOwner(type))
+                                else emptyList()
+                            }
                     for (entry in members) {
                         result.addElement(
                             LookupElementBuilder.create(entry.name)
@@ -119,28 +135,24 @@ class Completion : CompletionContributor() {
                         )
                     }
                     if (member && members.isNotEmpty()) return
-                    val fields =
-                        if (member)
-                            visible
-                                .filter { it.kind == "struct" && it.name == type }
-                                .flatMap {
-                                    it.parent
-                                        .nextCode()
-                                        ?.children
-                                        .orEmpty()
-                                        .filterIsInstance<NameNode>()
-                                        .filter { it.kind == "field" }
-                                }
-                        else emptyList()
-                    for (n in (visible + fields).distinctBy { it.name }) {
-                        if (
-                            n.text.contains(CompletionUtilCore.DUMMY_IDENTIFIER_TRIMMED) ||
-                                member &&
-                                    n.kind != "field" &&
-                                    n.containingFile.ns(n.textOffset) != path &&
-                                    !n.parent.text.startsWith("fn $type.")
-                        )
-                            continue
+                    val literal = (place as? NameNode)?.let(MemberTypes::literalType)
+                    val owner = MemberTypes.owner(visible, literal ?: inferred ?: type)
+                    val fields = owner?.let(MemberTypes::fields).orEmpty()
+                    val choices =
+                        when {
+                            member ->
+                                fields +
+                                    owner?.let(MemberTypes::traitOperations).orEmpty() +
+                                    visible.filter {
+                                        path.isNotEmpty() &&
+                                            it.containingFile.ns(it.textOffset) == path ||
+                                            it.parent.text.startsWith("fn $type.")
+                                    }
+                            literal != null -> fields + visible
+                            else -> visible
+                        }
+                    for (n in choices.distinctBy { it.name }) {
+                        if (n.text.contains(CompletionUtilCore.DUMMY_IDENTIFIER_TRIMMED)) continue
                         result.addElement(
                             LookupElementBuilder.create(n, n.name)
                                 .withIcon(BloodFileType.icon)
@@ -181,9 +193,9 @@ class Documentation : AbstractDocumentationProvider() {
                 .substringBeforeLast('\n', "")
                 .lines()
                 .takeLastWhile { it.trimStart().startsWith("///") }
-                .joinToString(" ") { it.substringAfter("///") }
+                .joinToString("\n") { it.substringAfter("///").trimStart() }
         fun escape(s: String) = com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(s)
-        return "<pre>" + escape(n.signature()) + "</pre>" + escape(docs)
+        return "<pre>" + escape(n.signature()) + "</pre>" + renderDocs(docs)
     }
 }
 
@@ -255,4 +267,37 @@ class Folding :
         }
 
     override fun isCollapsedByDefault(node: ASTNode) = false
+}
+
+internal fun renderDocs(source: String): String {
+    val output = StringBuilder()
+    var code = false
+    for (line in source.lines()) {
+        if (line.startsWith("```")) {
+            output.append(if (code) "</pre>" else "<pre>")
+            code = !code
+            continue
+        }
+        val safe = com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(line)
+        if (code) output.append(safe).append('\n')
+        else {
+            val html =
+                Regex("""`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*""").replace(safe) {
+                    val pos = (1..3).first { n -> it.groups[n] != null }
+                    val tag = listOf("code", "b", "i")[pos - 1]
+                    "<$tag>" + it.groupValues[pos] + "</$tag>"
+                }
+            output
+                .append(
+                    when {
+                        html.startsWith("- ") -> "• " + html.drop(2)
+                        html.startsWith("#") -> "<b>" + html.trimStart('#', ' ') + "</b>"
+                        else -> html
+                    }
+                )
+                .append("<br>")
+        }
+    }
+    if (code) output.append("</pre>")
+    return output.toString()
 }

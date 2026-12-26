@@ -21,6 +21,18 @@ object TestReport {
             .replace("[", "|[")
             .replace("]", "|]")
 
+    private fun comparison(detail: String): String {
+        val lines = detail.trimEnd().lines()
+        if (lines.size != 2 || !lines.first().startsWith("blood failure: assert failed")) return ""
+        val values = lines.last().split(" != ")
+        if (values.size != 2 || values.any { it.isBlank() }) return ""
+        return " type='comparisonFailure' actual='" +
+            escape(values[0]) +
+            "' expected='" +
+            escape(values[1]) +
+            "'"
+    }
+
     fun messages(json: String): List<String> {
         val root = JsonParser.parseString(json).asJsonObject
         val choices = root.getAsJsonArray("choices") ?: return emptyList()
@@ -49,7 +61,10 @@ object TestReport {
                     else ->
                         event(
                             "testFailed",
-                            " message='" + escape(detail.ifBlank { stop ?: "No result" }) + "'",
+                            " message='" +
+                                escape(detail.ifBlank { stop ?: "No result" }) +
+                                "'" +
+                                comparison(detail),
                         )
                 }
                 event("testFinished")

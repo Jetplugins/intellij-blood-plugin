@@ -6,15 +6,17 @@
  elementTypeFactory="dev.jetplugins.blood.Types.element"
  tokenTypeFactory="dev.jetplugins.blood.Types.token"
  tokens=[ID="regexp:[A-Za-z_][A-Za-z0-9_]*" NUMBER="regexp:[0-9]+" STRING="regexp:'.*'" KEYWORD OPERATOR
- LT='<' GT='>' FAT_ARROW='=>' IMPL='impl' FN='fn' LET='let' FOR='for' STRUCT='struct' TRAIT='trait' ENUM='enum' TYPE='type' CONST='const' NAMESPACE='namespace' TEST='test'
+ LT='<' GT='>' FAT_ARROW='=>' IMPL='impl' FN='fn' LET='let' FOR='for' STRUCT='struct' TRAIT='trait' SERVICE='service' LAYER='layer' ENUM='enum' TYPE='type' CONST='const' NAMESPACE='namespace' TEST='test'
  LP='(' RP=')' LB='{' RB='}' LS='[' RS=']' DOT='.' COMMA=',' COLON=':' AT='@' ]
 }
 file ::= item*
-private item ::= implementation | IMPL | function | declaration | namespace_decl | attribute | test_case | block | arguments | array | usage | NUMBER | path_literal | KEYWORD | LT | GT | FAT_ARROW | OPERATOR | COMMA | COLON | DOT
+private item ::= implementation | IMPL | function | declaration | namespace_decl | attribute | test_case | block | arguments | array | usage | NUMBER | path_literal | KEYWORD | LT | GT | FAT_ARROW | OPERATOR | COMMA | typed_slot | COLON | DOT
 implementation ::= IMPL usage (DOT usage)* FOR usage (DOT usage)* block
 generic_params ::= LT (usage | COLON | KEYWORD | DOT | OPERATOR | COMMA | generic_params | array)+ GT
+private typed_slot ::= COLON function_type
+function_type ::= FN arguments
 function ::= FN (usage DOT)* binding generic_params? arguments? {pin=1}
-declaration ::= (STRUCT | TRAIT | ENUM | TYPE | CONST | LET | FOR) (binding generic_params? | arguments | DOT usage arguments?) {pin=1}
+declaration ::= (STRUCT | TRAIT | ENUM | SERVICE | LAYER | TYPE | CONST | LET | FOR) (binding generic_params? | arguments | DOT usage arguments?) {pin=1}
 namespace_decl ::= NAMESPACE binding (DOT binding)* {pin=1}
 attribute ::= AT usage (DOT usage)* arguments? {pin=1}
 test_case ::= TEST STRING block {pin=1}

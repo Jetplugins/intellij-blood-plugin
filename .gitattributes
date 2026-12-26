@@ -1,0 +1,4 @@
+# Preserve upstream files byte for byte, including the Markdown hard break in NOTICE.md.
+src/main/resources/META-INF/licenses/** -text
+src/main/resources/META-INF/licenses/ij-blood/NOTICE.md whitespace=-blank-at-eol
+src/test/testData/blood/** -text

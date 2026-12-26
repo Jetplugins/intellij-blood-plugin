@@ -206,11 +206,25 @@ abstract class VerifyPluginDistributionTask : DefaultTask() {
 
     @TaskAction fun verify() {
         verifyProtectedDistribution(pluginArchive.get().asFile, protectedJar.get().asFile, runtimeJars.files)
+        ZipFile(protectedJar.get().asFile).use { jar ->
+            val required = mapOf(
+                "THIRD_PARTY_NOTICES.md" to "Third-party notices",
+                "idea-blood/LICENSE" to "Mike Hartington",
+                "ij-blood/LICENSE.md" to "Apache License",
+                "ij-blood/NOTICE.md" to "Eugene Petrenko",
+                "bloodlines/LICENSE" to "Apache License",
+                "bloodlines/NOTICE" to "Stanislav Yurin",
+            )
+            for ((path, marker) in required) {
+                val notice = requireNotNull(jar.getEntry("META-INF/licenses/$path")) { "Missing attribution $path" }
+                check(jar.getInputStream(notice).bufferedReader().use { it.readText() }.contains(marker)) { "Invalid attribution $path" }
+            }
+        }
         val xml = pluginResources(listOf(protectedJar.get().asFile)).getValue("META-INF/plugin.xml")
         check(productDescriptorErrors(xml).isEmpty()) { "Commercial descriptor missing from protected distribution" }
         report.get().asFile.apply {
             parentFile.mkdirs()
-            writeText("Verified commercial product metadata, exact protected JAR bytes and ${runtimeJars.files.size} unchanged runtime libraries. No unprotected first-party classes shipped.\n")
+            writeText("Verified commercial product metadata, third-party notices, exact protected JAR bytes and ${runtimeJars.files.size} unchanged runtime libraries. No unprotected first-party classes shipped.\n")
         }
         logger.lifecycle(report.get().asFile.readText())
     }

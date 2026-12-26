@@ -16,6 +16,11 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 
 ## Edit and navigate
 
+- Use **New → Blood File** to start a source file with its package namespace. Press Enter after a `///` comment to continue the documentation. Quick Documentation renders emphasis, code spans, headings, lists and fenced blocks.
+- **View → Tool Windows → Structure** and editor breadcrumbs show declarations without starting the language server. Code Vision shows usage counts when enabled. Customize Blood’s token and semantic colors under **Settings → Editor → Color Scheme → Blood**.
+- Complete fields through generic containers, choose an enum variant after a leading dot, or navigate to a service operation. Rename keeps shorthand field labels and local bindings distinct and updates related trait and service implementations in the package.
+- **Extract Function** can wrap a resolved call with simple borrowed arguments. It carries over the result type, `needs`, `fails` and failure propagation. Blood checks this edit against a temporary package before it can be applied.
+- For a failed equality assertion, the test runner offers IntelliJ’s comparison view when the compiler reports a single unambiguous pair of values.
 - **Navigate → Call Hierarchy** shows callers and callees. **Type Hierarchy** and **Go to Implementation** follow explicit trait implementations.
 - **Parameter Info** shows the active argument. **Go to Declaration** opens a read-only copy of a library definition with its documentation or body when available. In trusted projects the plugin runs `blood --json show` offline. If the compiler cannot return a definition, the editor opens the corresponding line in the installed signature index. Workspace member globs can resolve to several packages.
 - **Refactor → Change Signature** opens a parameter table. Reorder or rename parameters, remove unused ones, or add a parameter with a literal for existing callers. Use the file selector in the diff to review each change. Apply the proposal in one undoable operation. Use Alt+Up or Alt+Down to move the selected parameter. For `move` and `mut`, Blood Pro preserves passing modes and requires the compiler to check the edited package.
@@ -26,10 +31,10 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 
 Use **Settings → Editor → Code Style → Blood** to customize indentation, operator spacing and blank lines. Use **Reformat Code** for native spacing and indentation. The settings page also accepts a formatter that reads source on stdin and returns formatted code on stdout.
 
-[New project](docs/screenshots/project.png) · [Workspace](docs/screenshots/workspace.png) · [Change Signature](docs/screenshots/signature.png) · [Editor](docs/screenshots/editor.png) · [Settings](docs/screenshots/settings.png) · [Compact settings](docs/screenshots/long-path.png) · [Test runner](docs/screenshots/tests.png) · [Debugger](docs/screenshots/debug.png)
+[New project](docs/screenshots/project.png) · [Workspace](docs/screenshots/workspace.png) · [Change Signature](docs/screenshots/signature.png) · [Editor](docs/screenshots/editor.png) · [Documentation editing](docs/screenshots/editing.png) · [Settings](docs/screenshots/settings.png) · [Compact settings](docs/screenshots/long-path.png) · [Test runner](docs/screenshots/tests.png) · [Debugger](docs/screenshots/debug.png)
 
 ## Verification and distribution
 
-Read the [verification guide and coverage limits](docs/verification.md) before using the preview on a large workspace. JDK 21 is required for the build and JDK 25 for UI Driver. Run `./gradlew check verifyPluginStructure verifyPlugin` and `./gradlew integrationTest`.
+Read the [third-party notices](THIRD_PARTY_NOTICES.md) and the [verification guide and coverage limits](docs/verification.md) before using the preview on a large workspace. JDK 21 is required for the build and JDK 25 for UI Driver. Run `./gradlew check verifyPluginStructure verifyPlugin` and `./gradlew integrationTest`.
 
 The protected distribution is built by `./gradlew buildPlugin`. The confirmed Marketplace product code is `PBLOODPRO`. To sign and verify the protected ZIP, supply `CERTIFICATE_CHAIN`, `PRIVATE_KEY` and the key's `PRIVATE_KEY_PASSWORD` if needed through your secret store and run `./gradlew verifyPluginSignature`. Keep development and UI test fixtures local.

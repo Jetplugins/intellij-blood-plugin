@@ -15,7 +15,7 @@ fun checkProposal(proposals: Map<PsiFile, String>, requiresCompiler: Boolean = f
     val project = file.project
     val compiler = project.tools().binary()
     require(!requiresCompiler || (compiler.isNotBlank() && file.virtualFile?.manifest() != null)) {
-        "Open a Blood package and configure the compiler to verify ownership changes"
+        "Open a Blood package and configure the compiler to verify ownership and effects"
     }
     if (compiler.isEmpty()) return true
     require(TrustedProjects.isProjectTrusted(project)) {

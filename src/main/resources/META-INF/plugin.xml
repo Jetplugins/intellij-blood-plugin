@@ -12,6 +12,13 @@
     <annotator language="Blood" implementationClass="dev.jetplugins.blood.Semantic"/>
     <completion.contributor language="Blood" implementationClass="dev.jetplugins.blood.Completion"/>
     <lang.documentationProvider language="Blood" implementationClass="dev.jetplugins.blood.Documentation"/>
+    <internalFileTemplate name="Blood File" live-template-enabled="true"/>
+    <colorSettingsPage implementation="dev.jetplugins.blood.BloodColors"/>
+    <lang.quoteHandler language="Blood" implementationClass="dev.jetplugins.blood.BloodQuotes"/>
+    <enterHandlerDelegate implementation="dev.jetplugins.blood.BloodEnter"/>
+    <breadcrumbsInfoProvider implementation="dev.jetplugins.blood.BloodCrumbs"/>
+    <codeInsight.daemonBoundCodeVisionProvider implementation="dev.jetplugins.blood.UsageCounts"/>
+    <fileBasedIndex implementation="dev.jetplugins.blood.DeclarationIndex"/>
     <lang.commenter language="Blood" implementationClass="dev.jetplugins.blood.Comments"/>
     <lang.braceMatcher language="Blood" implementationClass="dev.jetplugins.blood.Braces"/>
     <lang.findUsagesProvider language="Blood" implementationClass="dev.jetplugins.blood.Usages"/>
@@ -24,7 +31,7 @@
     <newProjectWizard.generator implementation="dev.jetplugins.blood.BloodProjectWizard"/>
     <projectConfigurable parentId="language" id="dev.jetplugins.blood.settings" displayName="Blood" instance="dev.jetplugins.blood.Toolchains"/>
     <lang.foldingBuilder language="Blood" implementationClass="dev.jetplugins.blood.Folding"/>
-    <lang.psiStructureViewFactory language="Blood" implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
+    <lang.psiStructureViewFactory language="Blood" implementationClass="dev.jetplugins.blood.OutlineFactory"/>
     <langCodeStyleSettingsProvider implementation="dev.jetplugins.blood.BloodStyle"/>
     <lang.formatter language="Blood" implementationClass="dev.jetplugins.blood.NativeFormatter"/>
     <formattingService implementation="dev.jetplugins.blood.ExternalFormatter" order="first"/>
@@ -54,6 +61,9 @@
     </action>
     <action id="Blood.ExtractTrait" class="dev.jetplugins.blood.ExtractTrait" text="Extract Blood Trait…">
       <add-to-group group-id="RefactoringMenu" anchor="last"/>
+    </action>
+    <action id="Blood.NewFile" class="dev.jetplugins.blood.NewBloodFileAction" text="Blood File" icon="/blood.svg">
+      <add-to-group group-id="NewGroup" anchor="last"/>
     </action>
     <action id="Blood.NewPackage" class="dev.jetplugins.blood.CreatePackage" text="Blood Package…" icon="/blood.svg">
       <add-to-group group-id="NewGroup" anchor="last"/>

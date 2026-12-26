@@ -53,6 +53,7 @@ internal object Conformance {
     fun implementations(item: NameNode): List<NameNode> {
         if (item.kind == "trait") return children(item)
         if (item.kind != "fn") return emptyList()
+        if (item.contract()?.kind == "service") return item.operationGroup().filter { it != item }
         val trait =
             item.ownerBlock()?.prevCode()?.children?.filterIsInstance<NameNode>()?.firstOrNull {
                 it.kind == "trait"

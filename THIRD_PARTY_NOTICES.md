@@ -1,4 +1,18 @@
-# Third-party components
+# Third-party notices for Blood Pro
+
+This distribution includes adaptations of the following sources. The paths in the last column are relative to `src/main/kotlin/dev/jetplugins/blood`. Each modified file identifies its origin. Original terms and notices are preserved under `META-INF/licenses` in the plugin JAR and [in the source tree](src/main/resources/META-INF/licenses).
+
+| Source and revision | Terms and attribution | Adaptation |
+| --- | --- | --- |
+| [Blood by Mike Hartington](https://github.com/mhartington/idea-blood/blob/17cd8d476f48dde105f5474ea194298461ec5ebb/src/main/kotlin/dev/mhartington/blood/NewBloodFileAction.kt) | MIT, copyright (c) 2026 Mike Hartington. See `idea-blood/LICENSE`. | `NewBloodFileAction.kt` uses Blood Pro’s file type, template and package namespace lookup. |
+| [Blood Language by Eugene Petrenko](https://github.com/jonnyzzz/ij-blood/blob/6299532beac3d8f4848469e8bd8ad95b066445dad632235e4e6dfb0ccf900c5c/src/main/kotlin/com/jonnyzzz/blood/features/UsageCounts.kt) | Apache License 2.0, copyright 2026 Eugene Petrenko. See `ij-blood/LICENSE.md` and `ij-blood/NOTICE.md`. | `UsageCounts.kt` integrates reference counts with Blood Pro PSI and IntelliJ Platform 252 Code Vision. |
+| [bloodlines by Skanavi](https://github.com/SkanaviLabs/bloodlines/blob/e7d3bd6719c3cdfa125834490d5574153629d5b9/src/main/kotlin/org/bloodlang/intellij/editor/BloodEnterHandler.kt) | Apache License 2.0, copyright 2026 Stanislav Yurin, AI Security Engineering LLC d/b/a Skanavi. See `bloodlines/LICENSE` and `bloodlines/NOTICE`. | `NativeEditing.kt` adapts Enter handling for our lexer and indentation settings. |
+
+## Test data
+
+The 15 Blood examples in [src/test/testData/blood](src/test/testData/blood) are from [the Blood Language test corpus](https://github.com/jonnyzzz/ij-blood/tree/6299532beac3d8f4848469e8bd8ad95b066445dad632235e4e6dfb0ccf900c5c/src/test/testData/blood). Copyright (c) 2026 Anomaly. The [MIT license](src/test/testData/blood/LICENSE) accompanies these files. They are excluded from the plugin.
+
+## Tooling and licensing
 
 The public license verification trust anchors in `jetbrains-licensing.pem` come from the [JetBrains Marketplace licensing example](https://github.com/JetBrains/marketplace-makemecoffee-plugin/blob/master/src/main/java/com/company/license/CheckLicense.java). The Kotlin verifier follows the protocol in the [JetBrains Marketplace documentation](https://plugins.jetbrains.com/docs/marketplace/add-marketplace-license-verification-calls-to-the-plugin-code.html).
 

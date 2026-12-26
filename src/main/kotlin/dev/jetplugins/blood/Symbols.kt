@@ -13,7 +13,7 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.*
 import dev.jetplugins.blood.generated.BloodTypes as T
 
-val typeKinds = setOf("struct", "enum", "trait", "type")
+val typeKinds = setOf("struct", "enum", "trait", "type", "service", "layer")
 
 fun PsiElement.nextCode() = PsiTreeUtil.skipWhitespacesAndCommentsForward(this)
 
@@ -34,13 +34,19 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
                 parent.node.elementType == T.ARGUMENTS &&
                     name != "_" &&
                     parent.prevCode()?.prevCode()?.text == "." &&
-                    parent.prevCode()?.prevCode()?.prevCode()?.text == "is" -> "pattern"
+                    generateSequence(parent.prevCode()?.prevCode()) { it.prevCode() }
+                        .take(6)
+                        .takeWhile { it is NameNode || it.text == "." || it.text == "is" }
+                        .any { it.text == "is" } -> "pattern"
                 parent.node.elementType == T.ARGUMENTS &&
                     parent.parent.node.elementType == T.FUNCTION &&
                     nextCode()?.text == ":" -> "parameter"
                 parent.node.elementType == T.BLOCK &&
                     parent.prevCode()?.firstChild?.text == "struct" &&
                     nextCode()?.text == ":" -> "field"
+                parent.node.elementType == T.BLOCK &&
+                    parent.prevCode()?.firstChild?.text == "enum" &&
+                    prevCode()?.text in setOf("{", ",") -> "variant"
                 else -> null
             }
 
@@ -70,8 +76,24 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
                     ScopeResolver.resolve(element) ?: element.librarySymbol()
 
                 override fun handleElementRename(newElementName: String) =
-                    element.setName(newElementName)
+                    if (element.shorthand() && MemberTypes.field(element) != null)
+                        element.expandLabel(element.name, newElementName)
+                    else element.setName(newElementName)
             }
+
+    override fun getReferences(): Array<PsiReference> {
+        val ordinary = reference ?: return emptyArray()
+        if (!shorthand() || MemberTypes.field(this) == null) return arrayOf(ordinary)
+        return arrayOf(
+            ordinary,
+            object : PsiReferenceBase<NameNode>(this, TextRange(0, textLength)) {
+                override fun resolve() = MemberTypes.field(element)
+
+                override fun handleElementRename(newElementName: String) =
+                    element.expandLabel(newElementName, element.name)
+            },
+        )
+    }
 
     override fun delete() {
         if (kind == "let" || kind == "fn" || kind in typeKinds || kind == "const") {
@@ -129,15 +151,11 @@ fun NameNode.scope(): PsiElement? {
             .filterIsInstance<NameNode>()
             .firstOrNull { it.kind != null }
             ?.body()
-    if (kind == "parameter") {
-        var next = parent.parent.nextCode()
-        while (
-            next != null && next.node.elementType != T.BLOCK && next.node.elementType != T.FUNCTION
-        ) next = next.nextCode()
-        while (next?.prevCode()?.text in listOf("needs", "fails", "from", "ensures")) next =
-            next?.nextCode()
-        return next
-    }
+    if (kind == "parameter")
+        return parent.parent.children
+            .filterIsInstance<NameNode>()
+            .firstOrNull { it.kind == "fn" }
+            ?.body()
     if (kind == "for")
         return generateSequence(parent.nextCode()) { it.nextCode() }
             .firstOrNull { it.node?.elementType == T.BLOCK }
@@ -164,7 +182,7 @@ object ScopeResolver {
         }
     }
 
-    fun visible(place: PsiElement): List<NameNode> {
+    fun visible(place: PsiElement, lookup: String? = null): List<NameNode> {
         val file = place.containingFile
         val ns = file.ns(place.textOffset)
         val local =
@@ -177,21 +195,36 @@ object ScopeResolver {
                 }
                 .sortedByDescending { it.textOffset }
         return local +
-            globals(place.project).filter {
-                it.containingFile != file.originalFile &&
-                    (!it.privateItem() ||
-                        (it.containingFile.ns(it.textOffset) == ns &&
-                            it.containingFile.virtualFile?.manifest() ==
-                                file.originalFile.virtualFile?.manifest() &&
-                            (it.kind != "fn" ||
-                                it.parent.children.filterIsInstance<NameNode>().size == 1)))
-            }
+            (if (lookup == null) globals(place.project)
+                else DeclarationIndex.named(place.project, lookup))
+                .filter {
+                    it.containingFile != file.originalFile &&
+                        (!it.privateItem() ||
+                            (it.containingFile.ns(it.textOffset) == ns &&
+                                it.containingFile.virtualFile?.manifest() ==
+                                    file.originalFile.virtualFile?.manifest() &&
+                                (it.kind != "fn" ||
+                                    it.parent.children.filterIsInstance<NameNode>().size == 1)))
+                }
     }
 
     fun resolve(n: NameNode): NameNode? {
         val file = n.containingFile
+        if (n.nextCode()?.text == ":")
+            MemberTypes.field(n)?.let {
+                return it
+            }
         val prefix = qualifier(n).ifEmpty { null }
-        val matches = visible(n).filter { it.name == n.name }
+        if (n.prevCode()?.text == "." && n.parent.node.elementType != T.IMPLEMENTATION) {
+            val names = visible(n)
+            val type = MemberTypes.receiver(n, names)
+            if (type != null)
+                MemberTypes.member(names, type, n.name)?.let {
+                    return it
+                }
+            if (prefix == null) return null
+        }
+        val matches = visible(n, n.name).filter { it.name == n.name }
         if (prefix == null) {
             matches
                 .firstOrNull { it.isLocal }
@@ -199,25 +232,15 @@ object ScopeResolver {
                     return it
                 }
             return matches.singleOrNull {
-                it.kind == "namespace" ||
-                    it.containingFile.ns(it.textOffset) == file.ns(n.textOffset) &&
-                        (it.kind != "fn" ||
-                            it.parent.children.filterIsInstance<NameNode>().size == 1)
+                it.kind !in setOf("field", "variant") &&
+                    it.ownerBlock() == null &&
+                    (it.kind == "namespace" ||
+                        it.containingFile.ns(it.textOffset) == file.ns(n.textOffset) &&
+                            (it.kind != "fn" ||
+                                it.parent.children.filterIsInstance<NameNode>().size == 1))
             }
         }
         val type = receiverType(visible(n), prefix)
-        run {
-            val struct = visible(n).singleOrNull { it.kind == "struct" && it.name == type }
-            struct
-                ?.parent
-                ?.nextCode()
-                ?.children
-                ?.filterIsInstance<NameNode>()
-                ?.singleOrNull { it.name == n.name && it.kind == "field" }
-                ?.let {
-                    return it
-                }
-        }
         return matches.singleOrNull {
             (it.containingFile.ns(it.textOffset) == prefix &&
                 (!it.privateItem() || it.containingFile == file.originalFile)) ||
@@ -251,15 +274,14 @@ open class Symbols : ChooseByNameContributor {
     open fun accept(n: NameNode) = true
 
     override fun getNames(project: Project, includeNonProjectItems: Boolean) =
-        ScopeResolver.globals(project).filter(::accept).map { it.name }.distinct().toTypedArray()
+        DeclarationIndex.names(project, this is Classes)
 
     override fun getItemsByName(
         name: String,
         pattern: String,
         project: Project,
         includeNonProjectItems: Boolean,
-    ): Array<NavigationItem> =
-        ScopeResolver.globals(project).filter { it.name == name && accept(it) }.toTypedArray()
+    ): Array<NavigationItem> = DeclarationIndex.named(project, name).filter(::accept).toTypedArray()
 }
 
 class Classes : Symbols() {

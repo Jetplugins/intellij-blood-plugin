@@ -24,12 +24,17 @@ abstract class VerifyMarketplaceDependencyTask : DefaultTask() {
         for (build in ideBuilds.get()) {
             fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8)
             val url = URI("https://plugins.jetbrains.com/plugins/list?pluginId=${encode(pluginId.get())}&build=${encode(build)}").toURL()
-            val connection = url.openConnection().apply {
+            fun fetch() = url.openConnection().apply {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 setRequestProperty("User-Agent", "Blood-Pro-Dependency-Validation")
+            }.getInputStream().use { it.readNBytes(2_000_001) }
+            val bytes = try {
+                fetch()
+            } catch (_: java.net.SocketTimeoutException) {
+                logger.warn("Marketplace dependency lookup timed out, retrying once")
+                fetch()
             }
-            val bytes = connection.getInputStream().use { it.readNBytes(2_000_001) }
             check(bytes.size <= 2_000_000) { "Marketplace returned an unexpectedly large dependency index" }
             val version = marketplaceDependencyVersion(bytes, pluginId.get(), minimumVersion.get())
             lines += "$build: ${pluginId.get()} $version publicly resolvable (minimum ${minimumVersion.get()})"

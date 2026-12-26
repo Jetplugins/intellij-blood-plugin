@@ -302,3 +302,7 @@ tasks.register<Zip>("developmentZip") {
     destinationDirectory.set(layout.buildDirectory.dir("development-plugin"))
     from(prepareDevelopmentPluginJar.flatMap { it.outputJar }) { into("Blood Pro/lib") }
 }
+
+tasks.processResources {
+    from("THIRD_PARTY_NOTICES.md") { into("META-INF/licenses") }
+}
