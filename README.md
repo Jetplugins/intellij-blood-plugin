@@ -17,7 +17,7 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 ## Edit and navigate
 
 - **Navigate → Call Hierarchy** shows callers and callees. **Type Hierarchy** and **Go to Implementation** follow explicit trait implementations.
-- **Parameter Info** shows the active argument. Jump to a standard library function to open its installed signature. Workspace member globs can resolve to several packages.
+- **Parameter Info** shows the active argument. **Go to Declaration** opens a read-only copy of a library definition with its documentation or body when available. In trusted projects the plugin runs `blood --json show` offline. If the compiler cannot return a definition, the editor opens the corresponding line in the installed signature index. Workspace member globs can resolve to several packages.
 - **Refactor → Change Signature** opens a parameter table. Reorder or rename parameters, remove unused ones, or add a parameter with a literal for existing callers. Use the file selector in the diff to review each change. Apply the proposal in one undoable operation.
 - **Refactor → Move Blood Declaration** moves a free declaration, including documentation and attributes, into an existing file in its namespace. **Extract Blood Trait** generates a trait and forwarding implementation for eligible companion methods.
 - **Extract Function** also handles consecutive typed numeric bindings that produce a single result. **Introduce Parameter** and **Inline Function** can update callers in sibling files.

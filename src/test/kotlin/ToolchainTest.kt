@@ -42,26 +42,35 @@ class ToolchainTest : TestCase() {
                         "    let unused = 42u64\n    std.sys.Stdio.write_out",
                     )
             )
-            fun execute(command: String): String {
+            fun execute(vararg command: String): String {
                 val result = root.resolve("report.json")
                 val proc =
-                    ProcessBuilder(binary, "--json", command)
+                    ProcessBuilder(binary, "--json", *command)
                         .directory(root)
+                        .apply { environment()["BLOOD_OFFLINE"] = "1" }
                         .redirectOutput(result)
                         .redirectError(ProcessBuilder.Redirect.INHERIT)
                         .start()
                 if (!proc.waitFor(90, TimeUnit.SECONDS)) {
                     proc.destroyForcibly()
-                    fail("$command timed out")
+                    fail("${command.joinToString(" ")} timed out")
                 }
                 assertTrue(result.readText(), result.length() > 0)
                 return result.readText()
             }
+            val name = "std.text.contains"
+            val before = source.readText()
+            val manifest = root.resolve("package.blood").readText()
+            val definition = requireNotNull(definitionFile(name, execute("show", name)))
+            assertTrue(definition.content.contains("find_sub_in"))
+            assertEquals(before, source.readText())
+            assertEquals(manifest, root.resolve("package.blood").readText())
             assertTrue(
                 Lint.parse(execute("lint"), root, source).any {
                     it.rule == "unused_local" && it.line == 8
                 }
             )
+            assertNotNull(definitionFile(name, execute("show", name)))
             val passed = TestReport.messages(execute("test"))
             assertTrue(
                 passed.toString(),

@@ -1,9 +1,17 @@
 package dev.jetplugins.blood
 
+import com.google.gson.JsonParser
+import com.intellij.execution.ExecutionException
+import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.LightVirtualFile
 import java.io.File
 
 /** Fast namespace lookup from the public API indexes shipped with the compiler. */
@@ -14,6 +22,7 @@ class Libraries {
         val signature: String,
         val source: File? = null,
         val line: Int = 0,
+        val qualifiedName: String = name,
     )
 
     private var stamp = ""
@@ -35,7 +44,7 @@ class Libraries {
                         val owner = path.substringBeforeLast('.', "")
                         val name = path.substringAfterLast('.')
                         index.getOrPut(owner) { linkedMapOf() }[name] =
-                            Entry(name, line, source, number)
+                            Entry(name, line, source, number, path)
                         var parent = owner
                         while (parent.isNotEmpty()) {
                             val child = parent.substringAfterLast('.')
@@ -55,7 +64,9 @@ class Libraries {
 
     companion object {
         private val declaration =
-            Regex("""^(?:fn|enum|struct|const|type|service|trait)\s+([\w.]+)""")
+            Regex(
+                """^(?:(?:linear|shareable|extern)\s+)*(?:fn|enum|struct|const|type|service|trait|layer)\s+([\w.]+)"""
+            )
     }
 }
 
@@ -90,12 +101,69 @@ class LibrarySymbol(private val context: NameNode, val entry: Libraries.Entry) :
 
     override fun navigate(requestFocus: Boolean) {
         val source = entry.source ?: return
-        val file =
-            com.intellij.openapi.vfs.LocalFileSystem.getInstance()
-                .refreshAndFindFileByIoFile(source) ?: return
-        com.intellij.openapi.fileEditor
-            .OpenFileDescriptor(project, file, entry.line, 0)
-            .navigate(requestFocus)
+        val owner = project
+        val root = context.containingFile.virtualFile?.manifest()?.parent?.path ?: owner.basePath
+        val symbol = entry.qualifiedName
+        val line = entry.line
+        object : Task.Backgroundable(owner, "Opening $symbol", true) {
+                private var definition: LightVirtualFile? = null
+
+                override fun run(indicator: ProgressIndicator) {
+                    if (
+                        root == null || owner.isDisposed || !TrustedProjects.isProjectTrusted(owner)
+                    )
+                        return
+                    val tools = owner.tools()
+                    if (!File(tools.binary()).isFile) return
+                    val command =
+                        tools
+                            .command(root, listOf("--json", "show", symbol))
+                            .withEnvironment("BLOOD_OFFLINE", "1")
+                            .withCharset(Charsets.UTF_8)
+                    val result =
+                        try {
+                            CapturingProcessHandler(command)
+                                .runProcessWithProgressIndicator(indicator, 10000)
+                        } catch (_: ExecutionException) {
+                            return
+                        }
+                    indicator.checkCanceled()
+                    if (!result.isTimeout && result.exitCode == 0)
+                        definition = definitionFile(symbol, result.stdout)
+                }
+
+                override fun onSuccess() {
+                    if (owner.isDisposed) return
+                    val file = definition
+                    if (file != null) {
+                        OpenFileDescriptor(owner, file, 0).navigate(requestFocus)
+                        return
+                    }
+                    val index =
+                        com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+                            .refreshAndFindFileByIoFile(source) ?: return
+                    OpenFileDescriptor(owner, index, line, 0).navigate(requestFocus)
+                }
+            }
+            .queue()
+    }
+}
+
+/** Blood reconstructs a declaration from its store. It is not an editable source file. */
+internal fun definitionFile(symbol: String, response: String): LightVirtualFile? {
+    val data =
+        try {
+            JsonParser.parseString(response).takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        } catch (_: com.google.gson.JsonParseException) {
+            return null
+        }
+    fun field(key: String) =
+        data.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+    if (data.get("ok") != com.google.gson.JsonPrimitive(true) || field("name") != symbol)
+        return null
+    val body = field("text")?.takeIf { it.isNotBlank() } ?: return null
+    return LightVirtualFile("$symbol.blood", BloodFileType, body.replace("\r\n", "\n")).apply {
+        isWritable = false
     }
 }
 

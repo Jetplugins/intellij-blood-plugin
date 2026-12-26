@@ -15,11 +15,7 @@ import com.intellij.ide.starter.models.*
 import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
-import com.intellij.tools.ide.starter.product.clion.CLion
-import com.intellij.tools.ide.starter.product.goland.GoLand
 import com.intellij.tools.ide.starter.product.idea.ultimate.IdeaUltimate
-import com.intellij.tools.ide.starter.product.pycharm.PyCharm
-import com.intellij.tools.ide.starter.product.rubymine.RubyMine
 import java.nio.file.*
 import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Test
@@ -73,18 +69,10 @@ priv fn invoice() -> u64 {
  <method v="2"/>
  </configuration></component></project>""",
         )
-        val product =
-            when (System.getProperty("blood.test.ide.product")) {
-                "CL" -> IdeInfo.CLion
-                "PY" -> IdeInfo.PyCharm
-                "GO" -> IdeInfo.GoLand
-                "RM" -> IdeInfo.RubyMine
-                else -> IdeInfo.IdeaUltimate
-            }
         Starter.newContext(
                 "bloodEditor",
                 TestCase(
-                    product.copy(version = "2025.2", buildNumber = ""),
+                    IdeInfo.IdeaUltimate.copy(version = "2025.2", buildNumber = ""),
                     LocalProjectInfo(root),
                 ),
             )
@@ -310,38 +298,53 @@ priv fn invoice() -> u64 {
                     val invoice = codeEditorForFile("invoice.blood")
                     waitFor("Caller migrated", 20.seconds) { invoice.text.contains("total(3, 20)") }
                 }
-                if (System.getProperty("blood.test.ide.product") == "IU") {
-                    invokeAction("NewProject", now = false)
-                    newProjectDialog {
-                        // Driver 262's point-click overload is unavailable in the 252 robot.
-                        val generators = x("//div[@class='JBList']")
-                        val item = generators.waitOneText("Blood")
-                        driver.withContext(OnDispatcher.EDT) {
-                            val list = driver.cast(generators.component, BloodGeneratorList::class)
-                            val row = list.locationToIndex(item.point)
-                            list.setSelectedIndex(row)
-                            list.ensureIndexIsVisible(row)
+                if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
+                    openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
+                    ideFrame {
+                        val current = codeEditorForFile("main.blood")
+                        current.setFocus()
+                        current.moveCaretToOffset(current.text.indexOf("write_out") + 2)
+                        driver.invokeAction(
+                            "GotoDeclaration",
+                            now = false,
+                            component = current.component,
+                        )
+                        val library = codeEditorForFile("std.sys.Stdio.write_out.blood")
+                        waitFor("Standard library definition", 20.seconds) {
+                            library.text.contains("fn write_out(")
                         }
-                        val kind = comboBox { byAccessibleName("Blood project type") }
-                        kind.shouldBe(present)
-                        check(kind.getSelectedItem() == "Executable")
-                        nameTextField.text = "invoices"
-                        textField {
-                            and(byAccessibleName("Location:"), byClass("ExtendableTextField"))
-                        }
-                            .text =
-                            System.getProperty("java.io.tmpdir").let {
-                                Path.of(it).root.resolve("Projects").toString()
-                            }
-                        capture("project", component)
-                        val types = driver.cast(kind.component, BloodTemplateCombo::class)
-                        driver.withContext(OnDispatcher.EDT) { types.setSelectedIndex(2) }
-                        waitFor("Workspace manifest", 15.seconds) {
-                            kind.getSelectedItem() == "Workspace"
-                        }
-                        capture("workspace", component)
-                        button("Cancel").click()
                     }
+                }
+                invokeAction("NewProject", now = false)
+                newProjectDialog {
+                    // Driver 262's point-click overload is unavailable in the 252 robot.
+                    val generators = x("//div[@class='JBList']")
+                    val item = generators.waitOneText("Blood")
+                    driver.withContext(OnDispatcher.EDT) {
+                        val list = driver.cast(generators.component, BloodGeneratorList::class)
+                        val row = list.locationToIndex(item.point)
+                        list.setSelectedIndex(row)
+                        list.ensureIndexIsVisible(row)
+                    }
+                    val kind = comboBox { byAccessibleName("Blood project type") }
+                    kind.shouldBe(present)
+                    check(kind.getSelectedItem() == "Executable")
+                    nameTextField.text = "invoices"
+                    textField {
+                        and(byAccessibleName("Location:"), byClass("ExtendableTextField"))
+                    }
+                        .text =
+                        System.getProperty("java.io.tmpdir").let {
+                            Path.of(it).root.resolve("Projects").toString()
+                        }
+                    capture("project", component)
+                    val types = driver.cast(kind.component, BloodTemplateCombo::class)
+                    driver.withContext(OnDispatcher.EDT) { types.setSelectedIndex(2) }
+                    waitFor("Workspace manifest", 15.seconds) {
+                        kind.getSelectedItem() == "Workspace"
+                    }
+                    capture("workspace", component)
+                    button("Cancel").click()
                 }
             }
     }

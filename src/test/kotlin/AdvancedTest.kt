@@ -215,12 +215,38 @@ class AdvancedTest : BasePlatformTestCase() {
                 file("fn main(){std.io.write()}").names().last().reference?.resolve()
                     as LibrarySymbol
             assertTrue(symbol.canNavigate())
+            assertEquals("std.io.write", symbol.entry.qualifiedName)
             assertEquals(1, symbol.entry.line)
             assertTrue(Documentation().generateDoc(symbol, null)!!.contains("Vec&lt;u8&gt;"))
         } finally {
             project.tools().compiler = ""
             dir.deleteRecursively()
         }
+    }
+
+    fun testReadOnlyDefinition() {
+        val symbol = "std.text.contains"
+        val data =
+            """{"ok":true,"name":"std.text.contains","text":"/// Résumé\r\nfn contains() {}"}"""
+        val virtualFile = requireNotNull(definitionFile(symbol, data))
+        assertFalse(virtualFile.isWritable)
+        assertEquals("std.text.contains.blood", virtualFile.name)
+        assertEquals(BloodFileType, virtualFile.fileType)
+        assertEquals("/// Résumé\nfn contains() {}", virtualFile.content.toString())
+        assertNull(definitionFile("std.text.other", data))
+    }
+
+    fun testInvalidDefinitionFallsBackToIndex() {
+        for (data in
+            listOf(
+                "",
+                "no definition",
+                "[]",
+                """{"ok":false}""",
+                """{"ok":true,"name":"a","text":null}""",
+                """{"ok":true,"name":"a","text":[]}""",
+                """{"ok":true,"name":"a","text":" "}""",
+            )) assertNull(definitionFile("a", data))
     }
 
     fun testStyle() {

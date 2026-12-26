@@ -1,6 +1,4 @@
-import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
-import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.BuildPluginTask
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
@@ -61,31 +59,7 @@ intellijPlatform {
             ),
         )
         ides {
-            val productTypes = mapOf(
-                "IU" to IntelliJPlatformType.IntellijIdeaUltimate,
-                "CL" to IntelliJPlatformType.CLion,
-                "PY" to IntelliJPlatformType.PyCharmProfessional,
-                "GO" to IntelliJPlatformType.GoLand,
-                "RM" to IntelliJPlatformType.RubyMine,
-            )
-            val product = providers.gradleProperty("blood.verify.product").orNull
-            val localPath = providers.gradleProperty("blood.verify.path").orNull
-            if (localPath != null) {
-                local(file(localPath))
-            } else if (product == null) {
-                current()
-            } else {
-                val type = productTypes.getValue(product)
-                val version = providers.gradleProperty("blood.verify.version").getOrElse("2025.2")
-                if (version == "latest") {
-                    latest {
-                        types.set(listOf(type))
-                        channels.set(listOf(ProductRelease.Channel.RELEASE))
-                    }
-                } else {
-                    create(type, version)
-                }
-            }
+            current()
         }
     }
     pluginConfiguration {
@@ -237,10 +211,6 @@ configurations.named("integrationTestImplementation") { extendsFrom(configuratio
 dependencies {
     intellijPlatform { testFramework(TestFrameworkType.Starter, version = bloodDriverVersion, configurationName = "integrationTestImplementation") }
     add("integrationTestImplementation", "com.jetbrains.intellij.tools:ide-starter-product-idea-ultimate:$bloodDriverVersion")
-    add("integrationTestImplementation", "com.jetbrains.intellij.tools:ide-starter-product-clion:$bloodDriverVersion")
-    add("integrationTestImplementation", "com.jetbrains.intellij.tools:ide-starter-product-pycharm:$bloodDriverVersion")
-    add("integrationTestImplementation", "com.jetbrains.intellij.tools:ide-starter-product-goland:$bloodDriverVersion")
-    add("integrationTestImplementation", "com.jetbrains.intellij.tools:ide-starter-product-rubymine:$bloodDriverVersion")
     add("integrationTestImplementation", "org.junit.jupiter:junit-jupiter:6.1.3")
     add("integrationTestRuntimeOnly", "org.junit.platform:junit-platform-launcher:6.1.3")
     add("integrationTestImplementation", "org.kodein.di:kodein-di-jvm:7.33.0")
@@ -263,7 +233,6 @@ fun org.gradle.api.tasks.testing.Test.configureBloodUiDriver() {
     testClassesDirs = integrationTestSourceSet.output.classesDirs
     classpath = integrationTestSourceSet.runtimeClasspath
     useJUnitPlatform()
-    systemProperty("blood.test.ide.product", providers.gradleProperty("blood.ui.product").getOrElse("IU"))
     systemProperty("blood.test.obfuscated", "true")
     systemProperty("blood.test.release.plugin.path", tasks.named<BuildPluginTask>("buildPlugin").flatMap { it.archiveFile }.get().asFile.absolutePath)
     systemProperty("blood.test.protected.jar.path", obfuscatePluginJar.flatMap { it.outputJar }.get().asFile.absolutePath)

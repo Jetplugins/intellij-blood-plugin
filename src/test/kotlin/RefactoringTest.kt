@@ -94,7 +94,9 @@ class RefactoringTest : BasePlatformTestCase() {
             dir.mkdirs()
             dir.resolve("std.sig")
                 .writeText(
-                    "fn std.sys.Stdio.write_out(bytes: [u8])\nfn std.sys.Stdio.write_err(bytes: [u8])"
+                    "fn std.sys.Stdio.write_out(bytes: [u8])\nfn std.sys.Stdio.write_err(bytes: [u8])\n" +
+                        "shareable extern service std.sys.Stdio\nlinear struct std.sys.Handle\n" +
+                        "layer std.sys.SystemStdio: std.sys.Stdio"
                 )
             val lib = Libraries()
             val path = home.resolve("blood").path
@@ -103,6 +105,10 @@ class RefactoringTest : BasePlatformTestCase() {
                 lib.members(path, "std.sys.Stdio").map { it.name },
             )
             assertEquals("sys", lib.members(path, "std").single().name)
+            assertEquals(
+                listOf("Stdio", "Handle", "SystemStdio"),
+                lib.members(path, "std.sys").filter { it.source != null }.map { it.name },
+            )
         } finally {
             home.deleteRecursively()
         }
