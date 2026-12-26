@@ -77,6 +77,17 @@ class ToolchainTest : TestCase() {
                 passed.any { it.contains("hello.greets") } &&
                     passed.none { it.contains("testFailed") },
             )
+            source.appendText(
+                "\nprop \"id + zero\"(n: u64) { assert n + 0 == n }\ntest \"greets again\" { assert true }\n"
+            )
+            val filters = testFilters(listOf("hello.id + zero", "hello.greets"))
+            val selected = TestReport.messages(execute("test", *filters.toTypedArray()))
+            assertEquals(selected.toString(), 2, selected.count { it.contains("testStarted") })
+            assertTrue(
+                selected.toString(),
+                selected.any { it.contains(testUrl("hello.id + zero")) },
+            )
+            assertFalse(selected.any { it.contains("greets again") || it.contains("testFailed") })
             source.writeText(source.readText().replace("assert greet() ==", "assert greet() !="))
             assertTrue(TestReport.messages(execute("test")).any { it.contains("testFailed") })
         } finally {

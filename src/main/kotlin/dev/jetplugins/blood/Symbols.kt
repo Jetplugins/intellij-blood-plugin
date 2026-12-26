@@ -60,7 +60,7 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
     override fun getNameIdentifier() = firstChild
 
     override fun setName(name: String): PsiElement {
-        require(Regex("[A-Za-z_][A-Za-z_0-9]*").matches(name) && name !in keywords)
+        require(valid(name))
         val file =
             PsiFileFactory.getInstance(project)
                 .createFileFromText("rename.blood", BloodFileType, name)
@@ -96,6 +96,26 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
     }
 
     override fun delete() {
+        if (
+            kind == "field" ||
+                kind == "parameter" ||
+                kind == "fn" && parent.children.filterIsInstance<NameNode>().size > 1
+        ) {
+            val edits =
+                safeRemoval()
+                    ?: throw com.intellij.util.IncorrectOperationException(
+                        "Declaration is still in use"
+                    )
+            val manager = PsiDocumentManager.getInstance(project)
+            val document = manager.getDocument(containingFile) ?: return
+            for (edit in edits.sortedByDescending { it.range.startOffset }) document.replaceString(
+                edit.range.startOffset,
+                edit.range.endOffset,
+                edit.replacement,
+            )
+            manager.commitDocument(document)
+            return
+        }
         if (kind == "let" || kind == "fn" || kind in typeKinds || kind == "const") {
             val range =
                 deletableRange(this)
@@ -126,9 +146,22 @@ fun PsiFile.names(): List<NameNode> =
         )
     }
 
+internal fun PsiFile.declarationsByName() =
+    com.intellij.psi.util.CachedValuesManager.getCachedValue(this) {
+        com.intellij.psi.util.CachedValueProvider.Result.create(
+            names().filter { it.kind != null }.groupBy { it.name },
+            this,
+        )
+    }
+
+private fun PsiFile.namespaceBindings() =
+    CachedValuesManager.getCachedValue(this) {
+        CachedValueProvider.Result.create(names().filter { it.kind == "namespace" }, this)
+    }
+
 fun PsiFile.ns(offset: Int) =
-    names()
-        .lastOrNull { it.textOffset <= offset && it.kind == "namespace" }
+    namespaceBindings()
+        .lastOrNull { it.textOffset <= offset }
         ?.parent
         ?.text
         ?.substringAfter("namespace")
@@ -186,8 +219,8 @@ object ScopeResolver {
         val file = place.containingFile
         val ns = file.ns(place.textOffset)
         val local =
-            file
-                .names()
+            (if (lookup == null) file.declarationsByName().values.flatten()
+                else file.declarationsByName()[lookup].orEmpty())
                 .filter { n ->
                     n.kind != null &&
                         (!n.isLocal || n.textOffset < place.textOffset) &&
@@ -210,6 +243,8 @@ object ScopeResolver {
 
     fun resolve(n: NameNode): NameNode? {
         val file = n.containingFile
+        if (n.prevCode()?.text == "." || n.nextCode()?.text == ":")
+            file.expressionTarget(n.textOffset)?.let { if (it.kind != null) return it }
         if (n.nextCode()?.text == ":")
             MemberTypes.field(n)?.let {
                 return it
@@ -240,6 +275,7 @@ object ScopeResolver {
                                 it.parent.children.filterIsInstance<NameNode>().size == 1))
             }
         }
+        if (matches.isEmpty()) return null
         val type = receiverType(visible(n), prefix)
         return matches.singleOrNull {
             (it.containingFile.ns(it.textOffset) == prefix &&

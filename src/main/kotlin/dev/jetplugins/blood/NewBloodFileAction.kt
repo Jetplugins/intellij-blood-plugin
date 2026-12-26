@@ -56,6 +56,21 @@ internal fun bloodNamespace(directory: VirtualFile): String {
     val manifest =
         generateSequence(directory) { it.parent }
             .firstNotNullOfOrNull { it.findChild("package.blood") }
+    for (folder in
+        generateSequence(directory) {
+            if (it == manifest?.parent || manifest == null) null else it.parent
+        }) {
+        val namespaces =
+            folder.children
+                .asSequence()
+                .filter { !it.isDirectory && it.extension == "blood" && it.length < 1048576 }
+                .mapNotNull { NAMESPACE.find(VfsUtilCore.loadText(it))?.groupValues?.get(1) }
+                .distinct()
+                .take(2)
+                .toList()
+        if (namespaces.size == 1) return namespaces.single()
+        if (namespaces.size > 1) break
+    }
     val declared =
         manifest
             ?.takeIf { !it.isDirectory && it.length < 1048576 }
@@ -71,3 +86,6 @@ internal fun bloodNamespace(directory: VirtualFile): String {
 
 private val PACKAGE_NAME =
     Regex("""^\s*(?:Package\s*\{\s*)?name\s*:\s*"([^"]+)"""", RegexOption.MULTILINE)
+
+private val NAMESPACE =
+    Regex("""(?m)^\s*namespace\s+((?:r#)?[A-Za-z_]\w*(?:\.(?:r#)?[A-Za-z_]\w*)*)\s*(?://.*)?$""")

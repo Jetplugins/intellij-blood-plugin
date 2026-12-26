@@ -14,6 +14,7 @@ import com.intellij.patterns.PlatformPatterns
 import com.intellij.psi.*
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.ProcessingContext
+import dev.jetplugins.blood.engine.BloodTypes as E
 import dev.jetplugins.blood.generated.BloodTypes as T
 
 class BloodHighlighting : SyntaxHighlighterBase() {
@@ -32,6 +33,8 @@ class BloodHighlighting : SyntaxHighlighterBase() {
                 T.RS -> C.BRACKETS
                 T.LP,
                 T.RP -> C.PARENTHESES
+                T.PROP -> C.KEYWORD
+                T.SPLICE,
                 T.OPERATOR,
                 T.LT,
                 T.GT,
@@ -53,6 +56,50 @@ class HighlightFactory : SyntaxHighlighterFactory() {
 }
 
 class Semantic : Annotator {
+    private fun highlightInterpolation(literal: ManifestString, holder: AnnotationHolder) {
+        val tree = literal.containingFile.expressions() ?: return
+        var leaf = tree.node.findLeafElementAt(literal.textOffset)?.psi ?: return
+        val end = literal.textRange.endOffset
+        var depth = 0
+        while (leaf.textRange.endOffset <= end) {
+            val token = leaf.node.elementType
+            if (token == E.STRING_INTERP_START) depth++
+            val color =
+                when {
+                    token == E.STRING_NAME_START ||
+                        token == E.STRING_INTERP_START ||
+                        token == E.STRING_INTERP_END -> C.OPERATION_SIGN
+                    token == E.IDENTIFIER && leaf.parent.node.elementType == E.CONTEXTUAL_KEYWORD ->
+                        C.KEYWORD
+                    token == E.IDENTIFIER && leaf.parent.node.elementType == E.REFERENCE_EXPR ->
+                        when (literal.containingFile.expressionTarget(leaf.textOffset)?.kind) {
+                            "fn" -> C.FUNCTION_CALL
+                            "field" -> C.INSTANCE_FIELD
+                            "parameter" -> C.PARAMETER
+                            "const" -> C.CONSTANT
+                            in typeKinds -> C.CLASS_NAME
+                            else -> C.LOCAL_VARIABLE
+                        }
+                    depth == 0 || token == E.WHITE_SPACE || token in E.STRING_LITERAL_SET -> null
+                    token == E.KEYWORD -> C.KEYWORD
+                    token == E.FLOAT || token == E.INTEGER -> C.NUMBER
+                    token in E.COMMENT_SET -> C.LINE_COMMENT
+                    token == E.AT -> C.METADATA
+                    token == E.IDENTIFIER -> C.LOCAL_VARIABLE
+                    else -> C.OPERATION_SIGN
+                }
+            if (color != null)
+                holder
+                    .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                    .range(leaf.textRange)
+                    .textAttributes(BloodColors.forKey(color))
+                    .create()
+            if (token == E.STRING_INTERP_END) depth--
+            if (leaf.textRange.endOffset == end) break
+            leaf = com.intellij.psi.util.PsiTreeUtil.nextLeaf(leaf) ?: break
+        }
+    }
+
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         if (
             element is ManifestString && element.text.startsWith('"') && element.textContains('\\')
@@ -64,18 +111,35 @@ class Semantic : Annotator {
                 .range(range.shiftRight(element.textOffset))
                 .create()
         }
-        if (element is ManifestString && element.textContains('$')) {
-            for (ref in element.interpolations()) {
-                if (ref.resolve() != null)
-                    holder
-                        .newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(ref.rangeInElement.shiftRight(element.textOffset))
-                        .textAttributes(BloodColors.forKey(C.LOCAL_VARIABLE))
-                        .create()
-            }
+        if (
+            element is ManifestString && element.text.startsWith('"') && element.textContains('$')
+        ) {
+            highlightInterpolation(element, holder)
         }
         if (element !is NameNode) return
-        val kind = element.kind ?: (element.reference?.resolve() as? NameNode)?.kind
+        if (
+            element.text in dev.jetplugins.blood.engine.BloodTypes.CONTEXTUAL_WORDS &&
+                element.containingFile
+                    .expressions()
+                    ?.findElementAt(element.textOffset)
+                    ?.parent
+                    ?.node
+                    ?.elementType == dev.jetplugins.blood.engine.BloodTypes.CONTEXTUAL_KEYWORD
+        ) {
+            holder
+                .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                .range(element)
+                .textAttributes(BloodColors.forKey(C.KEYWORD))
+                .create()
+            return
+        }
+        // Member coloring already has a syntactic fallback. Avoid enumerating the
+        // entire project for each library or unresolved member during highlighting.
+        val kind =
+            element.kind
+                ?: if (element.prevCode()?.text == "." || element.nextCode()?.text == ":")
+                    element.containingFile.expressionTarget(element.textOffset)?.kind
+                else (ScopeResolver.resolve(element))?.kind
         val color =
             when {
                 element.parent.node.elementType == T.ATTRIBUTE -> C.METADATA
@@ -98,7 +162,7 @@ class Semantic : Annotator {
     }
 }
 
-class Completion : CompletionContributor() {
+class Completion : CompletionContributor(), com.intellij.openapi.project.DumbAware {
     init {
         extend(
             CompletionType.BASIC,
@@ -170,7 +234,7 @@ class Completion : CompletionContributor() {
     }
 }
 
-class Documentation : AbstractDocumentationProvider() {
+class Documentation : AbstractDocumentationProvider(), com.intellij.openapi.project.DumbAware {
     override fun generateDoc(element: PsiElement, originalElement: PsiElement?): String? {
         val symbol =
             when (element) {
@@ -195,7 +259,16 @@ class Documentation : AbstractDocumentationProvider() {
                 .takeLastWhile { it.trimStart().startsWith("///") }
                 .joinToString("\n") { it.substringAfter("///").trimStart() }
         fun escape(s: String) = com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(s)
-        return "<pre>" + escape(n.signature()) + "</pre>" + renderDocs(docs)
+        val use =
+            generateSequence(originalElement) { it.parent }
+                .filterIsInstance<NameNode>()
+                .firstOrNull()
+        val inferred =
+            (use ?: n)
+                .inferredAtUse()
+                ?.let { "<p>Type at usage <code>" + escape(it) + "</code></p>" }
+                .orEmpty()
+        return "<pre>" + escape(n.signature()) + "</pre>" + inferred + renderDocs(docs)
     }
 }
 

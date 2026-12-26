@@ -53,6 +53,7 @@ private val tokens by lazy {
         "let" to T.LET,
         "for" to T.FOR,
         "test" to T.TEST,
+        "prop" to T.PROP,
         "namespace" to T.NAMESPACE,
         "(" to T.LP,
         ")" to T.RP,
@@ -126,10 +127,14 @@ class BloodLexer : LexerBase() {
                 when (source[end++]) {
                     '"' -> return T.STRING
                     '\\' -> if (end < limit) end++
-                    '\n' -> break
                 }
             }
             return TokenType.BAD_CHARACTER
+        }
+        if (c == 'r' && at() == '#' && (at(1).isLetter() || at(1) == '_')) {
+            end++
+            consume { it.isLetterOrDigit() || it == '_' }
+            return T.ID
         }
         if (c == 'r' && at() in listOf('#', '"')) {
             consume { it == '#' }
@@ -159,6 +164,25 @@ class BloodLexer : LexerBase() {
         if (c.isLetter() || c == '_') {
             consume { it.isLetterOrDigit() || it == '_' }
             val word = source.subSequence(start, end).toString()
+            if (word == "test" && source.getOrNull(start - 1) == '.') return T.ID
+            if (word in contextual) {
+                var next = end
+                while (next < limit && source[next] in " \t") next++
+                val after = source.getOrNull(next)
+                if (word == "prop" && after == '"') return T.PROP
+                if (
+                    word in declWords &&
+                        source.getOrNull(start - 1) != '.' &&
+                        !(source.subSequence(next, minOf(next + 3, limit)).toString().let {
+                            it == "in " || it == "in\t"
+                        }) &&
+                        (after?.isLetter() == true ||
+                            after == '_' ||
+                            (word == "impl" && after == '<'))
+                )
+                    return tokens.getValue(word)
+                return T.ID
+            }
             return tokens[word] ?: if (word in keywords) T.KEYWORD else T.ID
         }
         if (c.isDigit()) {
@@ -178,11 +202,16 @@ class BloodLexer : LexerBase() {
             if (c == '.' && at() == '=') end++
             return T.OPERATOR
         }
+        if (c == '$') return T.SPLICE
         return tokens[c.toString()]
             ?: if (c in "+-*/%=!&|<>^~?;#") T.OPERATOR else TokenType.BAD_CHARACTER
     }
 
     companion object {
+        private val contextual =
+            dev.jetplugins.blood.engine.BloodTypes.CONTEXTUAL_WORDS +
+                setOf("view", "fail", "provide", "unsafe", "assert")
+        private val declWords = setOf("type", "impl", "trait", "service", "layer")
         private val pairs =
             setOf(
                 "..",

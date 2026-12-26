@@ -40,11 +40,14 @@ object TestReport {
             for (item in choices) {
                 val test = item.asJsonObject
                 val name = "name='" + escape(test["name"].asString) + "'"
-                val obs = test.getAsJsonObject("observation")
+                val obs = test["observation"]?.takeIf { it.isJsonObject }?.asJsonObject
                 fun event(kind: String, attrs: String = "") {
                     add("##teamcity[$kind $name$attrs]\n")
                 }
-                event("testStarted")
+                event(
+                    "testStarted",
+                    " locationHint='" + escape(testUrl(test["name"].asString)) + "'",
+                )
                 val stop = obs?.get("stop")?.asString
                 val detail = obs?.get("detail")?.asString.orEmpty()
                 for (key in listOf("stdout", "stderr")) {
@@ -104,8 +107,15 @@ class TestProcess(cmd: GeneralCommandLine) : OSProcessHandler(cmd) {
     }
 }
 
+internal fun testFilters(names: List<String>): List<String> {
+    require(names.isNotEmpty()) { "Select a Blood test to run" }
+    return listOf("--exact") + names.distinct().flatMap { listOf("-k", it) }
+}
+
 class TestConsole(private val config: BloodRun, executor: Executor) :
     SMTRunnerConsoleProperties(config, "Blood", executor) {
+    override fun getTestLocator(): SMTestLocator = BloodTestLocator
+
     override fun createRerunFailedTestsAction(
         consoleView: ConsoleView
     ): AbstractRerunFailedTestsAction =
@@ -113,7 +123,7 @@ class TestConsole(private val config: BloodRun, executor: Executor) :
                 override fun getRunProfile(environment: ExecutionEnvironment): MyRunProfile {
                     val failed = getFailedTests(config.project).mapNotNull { it.name }.distinct()
                     val copy = config.clone() as BloodRun
-                    copy.args = ParametersListUtil.join(failed)
+                    copy.args = ParametersListUtil.join(testFilters(failed))
                     return object : MyRunProfile(copy) {
                         override fun getState(
                             executor: Executor,

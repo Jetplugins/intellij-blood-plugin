@@ -12,13 +12,14 @@ import com.intellij.refactoring.changeSignature.ChangeSignatureHandler
 import dev.jetplugins.blood.generated.BloodTypes as T
 
 class BloodNames : NamesValidator {
-    override fun isKeyword(name: String, project: Project?) = name in keywords
+    override fun isKeyword(name: String, project: Project?) =
+        name in dev.jetplugins.blood.engine.BloodTypes.HARD_KEYWORDS
 
     override fun isIdentifier(name: String, project: Project?) = valid(name)
 }
 
 internal fun valid(name: String) =
-    name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) && name !in keywords && name != "_"
+    dev.jetplugins.blood.engine.refactoring.extract.BloodRefactorText.isValidIdentifier(name)
 
 internal fun PsiElement.target(): NameNode? {
     val n =
@@ -335,7 +336,7 @@ object Transform {
 
 class Refactorings : RefactoringSupportProvider() {
     override fun isSafeDeleteAvailable(element: PsiElement) =
-        element is NameNode && deletableRange(element) != null
+        element is NameNode && (element.safeRemoval() != null || deletableRange(element) != null)
 
     override fun getIntroduceVariableHandler() = Extraction("Introduce Variable")
 
@@ -357,7 +358,26 @@ class Extraction(private val operation: String) : RefactoringActionHandler {
             val name = Messages.showInputDialog(project, "Name", operation, null) ?: return@guarded
             if (operation == "Introduce Parameter")
                 review(operation, Transform.parameterChanges(file, range, name))
-            else
+            else if (operation == "Introduce Variable" || operation == "Extract Function") {
+                val function = operation == "Extract Function"
+                var edits = file.extractionPlan(range, name, function)
+                if (!function) {
+                    val all = file.extractionPlan(range, name, false, true)
+                    if (
+                        all.size > edits.size &&
+                            Messages.showYesNoDialog(
+                                project,
+                                "Replace all ${all.size-1} equivalent occurrences in this block?",
+                                operation,
+                                "Replace All",
+                                "Selected Only",
+                                Messages.getQuestionIcon(),
+                            ) == Messages.YES
+                    )
+                        edits = all
+                }
+                preview(file, operation, edits)
+            } else
                 preview(
                     file,
                     operation,
@@ -455,6 +475,8 @@ class Rename : com.intellij.refactoring.rename.RenamePsiElementProcessor() {
     ) {
         if (!valid(newName)) conflicts.putValue(element, "Invalid Blood identifier")
         val n = element as? NameNode ?: return
+        n.semanticConflicts(newName, conflicts)
+        if (n.isLocal && n.semanticDeclaration() != null) return
         val existing =
             when {
                 n.ownerBlock() != null && !n.isLocal ->

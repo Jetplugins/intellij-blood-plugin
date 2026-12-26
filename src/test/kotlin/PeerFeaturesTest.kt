@@ -263,14 +263,24 @@ class PeerFeaturesTest : BasePlatformTestCase() {
         val root = java.nio.file.Files.createTempDirectory("blood-extract").toFile()
         try {
             File("samples/hello/package.blood").copyTo(File(root, "package.blood"))
-            File(root, "main.blood").writeText(result)
-            val process =
-                ProcessBuilder(binary, "check").directory(root).redirectErrorStream(true).start()
-            if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                fail("Blood check timed out")
+            for (output in
+                listOf(result, applyEdits(source, f.extractionPlan(range, "showValue", true)))) {
+                File(root, "main.blood").writeText(output)
+                val process =
+                    ProcessBuilder(binary, "check")
+                        .directory(root)
+                        .redirectErrorStream(true)
+                        .start()
+                if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                    fail("Blood check timed out")
+                }
+                assertEquals(
+                    process.inputStream.bufferedReader().readText(),
+                    0,
+                    process.exitValue(),
+                )
             }
-            assertEquals(process.inputStream.bufferedReader().readText(), 0, process.exitValue())
         } finally {
             root.deleteRecursively()
         }

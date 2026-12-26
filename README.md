@@ -4,10 +4,12 @@ A Kotlin plugin for developing [Blood](https://blood-lang.org/) packages in Inte
 
 ![Blood completion in IntelliJ IDEA](docs/screenshots/completion.png)
 
+See the [four-plugin comparison and repository checks](docs/comparison.md) for feature coverage and test scope.
+
 ## Try the sample
 
 1. Install Red Hat LSP4IJ. Launch the development IDE with `./gradlew runIde` or install the local ZIP from `./gradlew developmentZip`.
-2. Open `samples/hello` as a trusted project. In **Settings → Languages & Frameworks → Blood**, choose a compiler or install the checksum-pinned release. Blood Pro also detects installations under ~/.blood/bin and on PATH.
+2. Open `samples/hello` as a trusted project. In **Settings → Languages & Frameworks → Blood**, choose a compiler or install the checksum-pinned release. Blood Pro also detects installations under `~/.blood/bin` and on PATH. If the root workspace or package pins a release, the Install button shows that version. Installing other releases uses the Blood CLI and requires a trusted project.
 3. Open `main.blood`. Invoke completion, navigate to `greet`, or use **Refactor → Rename**. Use the gutter to run the entry point or a test.
 4. For debugging, install LLDB DAP. On macOS the default is `xcrun lldb-dap`. Set a breakpoint on line 8 and debug the Blood run configuration.
 5. Use **New → Blood Package** in the Project view to create a package or workspace. Use **Run → Edit Configurations → Blood** for additional commands including check, build, test, bench, lint, pkg and toolchain.
@@ -16,10 +18,13 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 
 ## Edit and navigate
 
-- Use **New → Blood File** to start a source file with its package namespace. Press Enter after a `///` comment to continue the documentation. Quick Documentation renders emphasis, code spans, headings, lists and fenced blocks.
+- Use **New → Blood File** to inherit a nearby namespace or fall back to the package name. Press Enter after a `///` comment to continue the documentation. Quick Documentation renders emphasis, code spans, headings, lists and fenced blocks.
 - **View → Tool Windows → Structure** and editor breadcrumbs show declarations without starting the language server. Code Vision shows usage counts when enabled. Customize Blood’s token and semantic colors under **Settings → Editor → Color Scheme → Blood**.
 - Complete fields through generic containers, choose an enum variant after a leading dot, or navigate to a service operation. Rename keeps shorthand field labels and local bindings distinct and updates related trait and service implementations in the package.
-- **Extract Function** can wrap a resolved call with simple borrowed arguments. It carries over the result type, `needs`, `fails` and failure propagation. Blood checks this edit against a temporary package before it can be applied.
+- **Extract Function** analyzes captured values, result types, companion placement, services and failure propagation. The preview requires a compiler check for edits with inferred `needs` or `fails` clauses. **Introduce Variable** can replace equivalent occurrences in the same block.
+- **Safe Delete** checks usage of fields, parameters and companion functions. Rename checks for bindings that could change meaning.
+- Inside interpolated strings, use completion and navigation in expressions. Quick documentation shows the specialized type at the cursor when inference succeeds. Local analysis stays available while the IDE indexes.
+- Run a named `test` or `prop` from its gutter icon. Double-click a result to navigate to the source, or rerun failed tests by exact name.
 - For a failed equality assertion, the test runner offers IntelliJ’s comparison view when the compiler reports a single unambiguous pair of values.
 - **Navigate → Call Hierarchy** shows callers and callees. **Type Hierarchy** and **Go to Implementation** follow explicit trait implementations.
 - **Parameter Info** shows the active argument. **Go to Declaration** opens a read-only copy of a library definition with its documentation or body when available. In trusted projects the plugin runs `blood --json show` offline. If the compiler cannot return a definition, the editor opens the corresponding line in the installed signature index. Workspace member globs can resolve to several packages.

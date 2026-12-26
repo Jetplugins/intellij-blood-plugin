@@ -37,7 +37,8 @@ class BloodUiTest {
     let status = Option.Some(answer)
     std.sys.Stdio.write_out(message)?
     assert status is .Some(42)""",
-                ),
+                ) +
+                "\n// Two matches keep basic completion open for inspection.\npriv fn greeting() -> str { \"Welcome\" }\n",
         )
         Files.writeString(
             root.resolve("pricing.blood"),
@@ -89,7 +90,7 @@ priv fn invoice() -> u64 {
                     .disablePlugins(
                         "com.intellij.kubernetes",
                         "com.intellij.javaee.app.servers.integration",
-                        "org.jetbrains.plugins.fullLine",
+                        "org.jetbrains.completion.full.line",
                         "com.intellij.ml.llm",
                     )
                 applyVMOptionsPatch {

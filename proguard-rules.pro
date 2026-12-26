@@ -28,3 +28,7 @@
 -keep class dev.jetplugins.blood.SimplifyInspection { *; }
 -keep class dev.jetplugins.blood.ManifestInspection { *; }
 -keep class dev.jetplugins.blood.UnusedBindingInspection { *; }
+
+# Several inherited grammar layers have private methods with the same JVM
+# descriptor as final methods on their parent. Preserve their distinct names.
+-keepclassmembers class dev.jetplugins.blood.engine.parser.** { <methods>; }

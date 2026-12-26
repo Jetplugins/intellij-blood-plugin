@@ -12,6 +12,7 @@ plugins {
 val proguardTools = configurations.create("proguardClasspath")
 val bloodLsp4ijVersion = providers.gradleProperty("lsp4ijVersion")
 kotlin {
+    sourceSets.main { kotlin.srcDir("vendor/bloodlines") }
     jvmToolchain(21)
     compilerOptions {
         // IntelliJ 2025.2 reads coroutine debug metadata version 1.
@@ -305,4 +306,12 @@ tasks.register<Zip>("developmentZip") {
 
 tasks.processResources {
     from("THIRD_PARTY_NOTICES.md") { into("META-INF/licenses") }
+}
+
+tasks.test {
+    inputs.property("bloodCorpus", providers.environmentVariable("BLOOD_CORPUS").orElse(""))
+    if (providers.environmentVariable("BLOOD_CORPUS").isPresent) {
+        outputs.upToDateWhen { false }
+        maxHeapSize = "3g"
+    }
 }

@@ -68,7 +68,9 @@ fun Project.tools() = service<Settings>()
 
 class BloodServer : LanguageServerFactory, LanguageServerEnablementSupport {
     override fun isEnabled(project: Project) =
-        project.tools().server &&
+        !project.isDisposed &&
+            project.basePath?.let { File(it).isDirectory } == true &&
+            project.tools().server &&
             File(project.tools().binary()).isFile &&
             com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(project)
 
@@ -88,6 +90,50 @@ class BloodServer : LanguageServerFactory, LanguageServerEnablementSupport {
                 )
             }
         }
+}
+
+internal fun toolchainPin(manifest: String): String? {
+    val lexer = BloodLexer().apply { start(manifest) }
+    var depth = 0
+    var state = 0
+    while (lexer.tokenType != null) {
+        val token = lexer.tokenType
+        if (token != com.intellij.psi.TokenType.WHITE_SPACE && token != Types.comment) {
+            val text = lexer.tokenText
+            if (text == "}" || text == "]" || text == ")") depth--
+            if (depth < 0) return null
+            if (
+                depth == 1 &&
+                    state == 2 &&
+                    token == dev.jetplugins.blood.generated.BloodTypes.STRING
+            )
+                return Regex(""""([0-9]+\.[0-9]+\.[0-9]+)"""")
+                    .matchEntire(text)
+                    ?.groupValues
+                    ?.get(1)
+            state =
+                when {
+                    depth == 1 && text == "toolchain" -> 1
+                    state == 1 && text == ":" -> 2
+                    else -> 0
+                }
+            if (text == "{" || text == "[" || text == "(") depth++
+        }
+        lexer.advance()
+    }
+    return null
+}
+
+internal fun projectPin(root: File?): String? {
+    if (root == null) return null
+    for (name in listOf("workspace.blood", "package.blood")) {
+        val file = File(root, name)
+        if (file.isFile && file.length() < 1048576)
+            toolchainPin(file.readText())?.let {
+                return it
+            }
+    }
+    return null
 }
 
 object Installer {
@@ -205,12 +251,59 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
                                 "Blood Not Found",
                             )
                     }
-                    button("Install Blood $release…") {
+                    val pin = projectPin(project.basePath?.let(::File))
+                    val version = pin ?: release
+                    button("Install Blood $version…") {
+                        if (
+                            version != release &&
+                                !com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(
+                                    project
+                                )
+                        ) {
+                            Messages.showErrorDialog(
+                                project,
+                                "Trust this project before installing its pinned toolchain.",
+                                "Blood Toolchain",
+                            )
+                            return@button
+                        }
+                        val configured = path.text.trim().ifEmpty { detect() }
+                        val root = project.basePath
                         object : Task.Backgroundable(project, "Installing Blood", true) {
                                 lateinit var binary: File
 
                                 override fun run(indicator: ProgressIndicator) {
-                                    binary = Installer.install(indicator)
+                                    binary =
+                                        if (version == release || configured.isBlank())
+                                            Installer.install(indicator)
+                                        else File(configured)
+                                    if (version != release) {
+                                        indicator.text = "Installing project toolchain $version"
+                                        val cmd =
+                                            GeneralCommandLine(
+                                                    binary.absolutePath,
+                                                    "toolchain",
+                                                    "install",
+                                                    version,
+                                                )
+                                                .withWorkDirectory(root)
+                                                .withEnvironment("BLOOD_TOOLCHAIN_AUTO", "0")
+                                        val handler =
+                                            com.intellij.execution.process.CapturingProcessHandler(
+                                                cmd
+                                            )
+                                        val output =
+                                            handler.runProcessWithProgressIndicator(
+                                                indicator,
+                                                300_000,
+                                            )
+                                        indicator.checkCanceled()
+                                        check(!output.isTimeout && output.exitCode == 0) {
+                                            output.stderr
+                                                .ifBlank { "Could not install Blood $version" }
+                                                .take(1000)
+                                        }
+                                    }
                                 }
 
                                 override fun onSuccess() {

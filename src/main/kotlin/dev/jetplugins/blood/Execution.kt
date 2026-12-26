@@ -222,12 +222,7 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
     override fun getConfigurationFactory() = RunType().configurationFactories.single()
 
     private fun testName(element: PsiElement) =
-        generateSequence(element) { it.parent }
-            .firstOrNull { it.node?.elementType == T.TEST_CASE }
-            ?.firstChild
-            ?.nextCode()
-            ?.text
-            ?.removeSurrounding("\"")
+        generateSequence(element) { it.parent }.firstNotNullOfOrNull { it.bloodTestName() }
 
     private fun verb(element: PsiElement) =
         if (generateSequence(element) { it.parent }.any { it.node?.elementType == T.TEST_CASE })
@@ -242,7 +237,8 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
         val element = context.psiLocation ?: return false
         val file = (element.containingFile as? BloodFile)?.virtualFile ?: return false
         val testName = testName(element)
-        if (testName != null) configuration.args = ParametersListUtil.join(listOf("-k", testName))
+        if (testName != null)
+            configuration.args = ParametersListUtil.join(testFilters(listOf(testName)))
         configuration.verb = verb(element)
         configuration.workingDirectory =
             generateSequence(file.parent) { it.parent }
@@ -260,23 +256,28 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
         val e = context.psiLocation ?: return false
         return e.containingFile is BloodFile &&
             configuration.verb == verb(e) &&
-            configuration.workingDirectory == e.containingFile.virtualFile?.parent?.path &&
+            configuration.workingDirectory ==
+                (e.containingFile.virtualFile?.manifest()?.parent
+                        ?: e.containingFile.virtualFile?.parent)
+                    ?.path &&
             configuration.args ==
-                (testName(e)?.let { ParametersListUtil.join(listOf("-k", it)) } ?: "")
+                (testName(e)?.let { ParametersListUtil.join(testFilters(listOf(it))) } ?: "")
     }
 }
 
 class Gutter : RunLineMarkerContributor() {
     override fun getInfo(element: PsiElement): Info? {
         if (
-            element.node.elementType != T.TEST &&
+            element.node.elementType !in setOf(T.TEST, T.PROP) &&
                 !(element.text == "main" &&
                     element.firstChild == null &&
                     (element.parent as? NameNode)?.kind == "fn")
         )
             return null
-        return Info(AllIcons.Actions.Execute, ExecutorAction.getActions(0)) {
-            "Run Blood " + if (element.text == "test") "tests" else "program"
+        val name = element.parent?.bloodTestName()
+        val state = name?.let { getTestStateIcon(testUrl(it), element.project, false) }
+        return Info(state ?: AllIcons.Actions.Execute, ExecutorAction.getActions(0)) {
+            if (name == null) "Run Blood program" else "Run $name"
         }
     }
 }

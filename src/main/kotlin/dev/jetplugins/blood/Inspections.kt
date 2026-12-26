@@ -13,8 +13,8 @@ class DeclarationInspection : LocalInspectionTool() {
                 if (n.kind == null || n.name == "_") return
                 val file = n.containingFile
                 val others =
-                    file.names().filter {
-                        it.name == n.name && it.textOffset < n.textOffset && it.kind != null
+                    file.declarationsByName()[n.name].orEmpty().takeWhile {
+                        it.textOffset < n.textOffset
                     }
                 if (n.kind == "parameter" && others.any { it.parent == n.parent })
                     holder.registerProblem(n, "Duplicate parameter '${n.name}'")

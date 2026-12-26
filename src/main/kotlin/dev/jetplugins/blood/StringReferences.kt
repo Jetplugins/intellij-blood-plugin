@@ -9,12 +9,28 @@ import com.intellij.psi.*
 internal fun ManifestString.interpolations(): List<PsiReference> {
     val source = text
     if (!source.startsWith('"') || '$' !in source) return emptyList()
-    val scan = StringScan(source)
-    scan.quoted(0)
-    return scan.identifiers.map { range ->
+    val tree = containingFile.expressions()
+    val start = textOffset
+    val parsed =
+        if (tree == null) StringScan(source).apply { quoted(0) }.identifiers
+        else
+            com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(
+                    generateSequence(tree.node.findLeafElementAt(start)?.psi) { it.parent }
+                        .firstOrNull { it.textRange == textRange } ?: tree,
+                    dev.jetplugins.blood.engine.psi.BloodReferenceExprImpl::class.java,
+                )
+                .filter { this.textRange.contains(it.textRange) }
+                .map { it.textRange.shiftLeft(start) }
+    val ranges = parsed.ifEmpty { StringScan(source).apply { quoted(0) }.identifiers }
+    return ranges.map { range ->
         val name = range.substring(source)
         object : PsiReferenceBase<ManifestString>(this, range, true) {
             override fun resolve(): PsiElement? {
+                element.containingFile
+                    .expressionTarget(element.textOffset + range.startOffset)
+                    ?.let {
+                        return it
+                    }
                 val visible = ScopeResolver.visible(element, name).filter { it.name == name }
                 return visible.firstOrNull { it.isLocal }
                     ?: visible.singleOrNull {
@@ -25,11 +41,15 @@ internal fun ManifestString.interpolations(): List<PsiReference> {
 
             override fun handleElementRename(newElementName: String): PsiElement {
                 require(valid(newElementName))
+                val bare = element.text.getOrNull(rangeInElement.startOffset - 1) == '$'
+                val replacementText =
+                    if (bare && newElementName.startsWith("r#")) "{$newElementName}"
+                    else newElementName
                 val next =
                     element.text.replaceRange(
                         rangeInElement.startOffset,
                         rangeInElement.endOffset,
-                        newElementName,
+                        replacementText,
                     )
                 val replacement =
                     PsiFileFactory.getInstance(element.project)

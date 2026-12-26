@@ -1,0 +1,304 @@
+// Modified by JetPlugins for Blood Pro, IntelliJ Platform 252 and shared document PSI.
+// Copyright 2026 Stanislav Yurin, AI Security Engineering LLC d/b/a Skanavi
+// SPDX-License-Identifier: Apache-2.0
+
+package dev.jetplugins.blood.engine.semantics
+
+import com.intellij.psi.PsiElement
+import dev.jetplugins.blood.engine.BloodTypes as T
+import dev.jetplugins.blood.engine.psi.BloodFile
+import dev.jetplugins.blood.engine.resolve.BloodFileModel
+import dev.jetplugins.blood.engine.resolve.BloodProjectIndex
+
+/** A lookup context for parsing types written in [file]. */
+class BloodTypeContext(
+    val file: BloodFile,
+    val snapshot: BloodProjectIndex.Snapshot?,
+) {
+    val model: BloodFileModel get() = BloodFileModel.get(file)
+}
+
+internal val PRIMITIVE_TYPE_NAMES: Set<String> = setOf(
+    "u8", "u16", "u32", "u64", "u128", "usize",
+    "i8", "i16", "i32", "i64", "i128", "isize",
+    "f32", "f64", "bool", "char", "str", "String", "Substring", "()",
+)
+
+internal val PRELUDE_TYPE_NAMES: Set<String> = setOf(
+    "Vec", "Option", "Result", "Map", "Set", "OrderedMap", "Box", "buf", "Shared", "Mutex",
+    "Atomic", "Ordering", "NotFound", "Chars", "Bytes", "DirEntry", "Cursor", "TempDir", "OsPath",
+    "IoError", "Malformed", "Overflow", "IoKind", "Os", "PrettyOptions", "PutStrOptions",
+    "ArgOptions", "Span", "Decoded", "RawOperand", "Host", "Fs", "Stdio", "Env", "Clock",
+    "MemFs", "Arena", "Log", "Waker", "Channel", "Sink", "File", "Fd",
+)
+
+internal val BUILTIN_TYPE_NAMES: Set<String> = PRIMITIVE_TYPE_NAMES + PRELUDE_TYPE_NAMES
+
+private fun builtinType(name: String, args: List<BloodType>): BloodType? =
+    if (name in BUILTIN_TYPE_NAMES) BloodType.Builtin(name, args) else null
+
+/** Parses Blood type expressions out of PSI item ranges into [BloodType]s. */
+internal object BloodTypeSyntax {
+
+    fun parseTypeItems(
+        items: List<PsiElement>,
+        start: Int,
+        endExclusive: Int,
+        ctx: BloodTypeContext,
+        offset: Int,
+        env: Map<String, BloodType> = emptyMap(),
+        ownerType: BloodType? = null,
+    ): BloodType? {
+        if (start >= endExclusive || start < 0 || endExclusive > items.size) return null
+        val tokens = toTypeTokens(items, start, endExclusive)
+        if (tokens.isEmpty()) return null
+        val parser = TypeTokenParser(tokens, ctx, offset, env, ownerType)
+        return parser.parseType()
+    }
+
+    /** Direct type parameter names of a declaration (`<T, U>`). */
+    fun typeParamNamesOf(decl: PsiElement): List<String> {
+        val result = ArrayList<String>()
+        for (list in BloodPsiNav.directChildrenOfType(decl, T.TYPE_PARAM_LIST)) {
+            for (param in BloodPsiNav.directChildrenOfType(list, T.TYPE_PARAM)) {
+                val name = (param as? dev.jetplugins.blood.engine.psi.BloodNamedElementImpl)?.semanticName
+                    ?: BloodMemberNames.nameOf(param)
+                if (!name.isNullOrEmpty()) result.add(name)
+            }
+        }
+        return result
+    }
+
+    /**
+     * Generic type parameters in scope at [element]: type parameters declared by
+     * enclosing declarations (functions, impls, traits/services/layers/enums or
+     * structs). They map to unresolved [BloodType.TypeParam] values.
+     */
+    fun typeParamsInScope(element: PsiElement): Map<String, BloodType> {
+        val names = LinkedHashSet<String>()
+        var current: PsiElement? = element
+        while (current != null && current !is dev.jetplugins.blood.engine.psi.BloodFile) {
+            val kind = current.node?.elementType
+            if (kind in T.DECL_OWNER_TYPES || kind === T.IMPL_DECL || kind in T.TYPE_LIKE_KINDS) {
+                names.addAll(typeParamNamesOf(current))
+            }
+            current = current.parent
+        }
+        return names.associateWith { BloodType.TypeParam(it) }
+    }
+
+    private fun toTypeTokens(items: List<PsiElement>, start: Int, endExclusive: Int): List<TTypeToken> {
+        val tokens = ArrayList<TTypeToken>()
+        for (i in start until endExclusive) {
+            val el = items[i]
+            val type = el.node.elementType
+            when {
+                type === T.REFERENCE_EXPR ->
+                    tokens.add(TTypeToken("ident", T.semanticName(el.text), el))
+                type === T.CONTEXTUAL_KEYWORD -> {
+                    val text = el.text.trim()
+                    when (text) {
+                        "dyn", "view", "mut", "move" -> tokens.add(TTypeToken("modifier", text, el))
+                        "where", "from", "fails", "needs" -> tokens.add(TTypeToken("clause", text, el))
+                        else -> tokens.add(TTypeToken("ident", T.semanticName(text), el))
+                    }
+                }
+                type === T.NAME ->
+                    tokens.add(TTypeToken("ident", T.semanticName(el.text.trim()), el))
+                type === T.KEYWORD -> when (el.text) {
+                    "Self" -> tokens.add(TTypeToken("self", "Self", el))
+                    "fn" -> tokens.add(TTypeToken("fn", "fn", el))
+                    "view", "mut", "move" -> tokens.add(TTypeToken("modifier", el.text, el))
+                    else -> tokens.add(TTypeToken("other", el.text, el))
+                }
+                type === T.LT -> tokens.add(TTypeToken("lt", "<", el))
+                type === T.GT -> tokens.add(TTypeToken("gt", ">", el))
+                type === T.SHR -> {
+                    tokens.add(TTypeToken("gt", ">", el))
+                    tokens.add(TTypeToken("gt", ">", el))
+                }
+                type === T.COMMA -> tokens.add(TTypeToken("comma", ",", el))
+                type === T.LPAREN -> tokens.add(TTypeToken("lparen", "(", el))
+                type === T.RPAREN -> tokens.add(TTypeToken("rparen", ")", el))
+                type === T.LBRACKET -> tokens.add(TTypeToken("lbracket", "[", el))
+                type === T.RBRACKET -> tokens.add(TTypeToken("rbracket", "]", el))
+                type === T.ARROW -> tokens.add(TTypeToken("arrow", "->", el))
+                type === T.DOT -> tokens.add(TTypeToken("dot", ".", el))
+                type === T.SEMICOLON -> tokens.add(TTypeToken("semicolon", ";", el))
+                type === T.EQ -> tokens.add(TTypeToken("eq", "=", el))
+                type === T.IDENTIFIER && el.firstChild == null ->
+                    tokens.add(TTypeToken("ident", T.semanticName(el.text), el))
+                else -> tokens.add(TTypeToken("other", el.text, el))
+            }
+        }
+        return tokens
+    }
+}
+
+private class TTypeToken(val kind: String, val text: String, val psi: PsiElement)
+
+private class TypeTokenParser(
+    private val tokens: List<TTypeToken>,
+    private val ctx: BloodTypeContext,
+    private val offset: Int,
+    private val env: Map<String, BloodType>,
+    private val ownerType: BloodType?,
+) {
+    private var pos = 0
+
+    private fun peek(offsetFromPos: Int = 0): TTypeToken? = tokens.getOrNull(pos + offsetFromPos)
+    private fun kind(): String? = peek()?.kind
+    private fun advance(): TTypeToken? = tokens.getOrNull(pos++)
+
+    fun parseType(): BloodType? {
+        skipModifiers()
+        val primary = parsePrimary() ?: return null
+        if (kind() == "arrow") {
+            advance()
+            val ret = parseType() ?: BloodType.Unknown
+            return BloodType.Function(listOf(primary), ret)
+        }
+        return primary
+    }
+
+    private fun skipModifiers() {
+        while (true) {
+            val k = kind()
+            if (k == "modifier") advance() else break
+        }
+    }
+
+    private fun parsePrimary(): BloodType? {
+        skipModifiers()
+        val token = peek() ?: return null
+        return when (token.kind) {
+            "self" -> {
+                advance()
+                ownerType ?: env["Self"] ?: BloodType.TypeParam("Self")
+            }
+            "fn" -> parseFnPointer()
+            "lparen" -> parseParenType()
+            "lbracket" -> parseBracketType()
+            "ident" -> parseNamedPath()
+            else -> null
+        }
+    }
+
+    private fun parseFnPointer(): BloodType? {
+        advance() // fn
+        val params = ArrayList<BloodType>()
+        if (kind() == "lparen") {
+            advance()
+            parseCommaSeparatedUntil("rparen", params)
+        }
+        var ret: BloodType = BloodType.Unknown
+        if (kind() == "arrow") {
+            advance()
+            ret = parseType() ?: BloodType.Unknown
+        }
+        return BloodType.Function(params, ret)
+    }
+
+    private fun parseParenType(): BloodType? {
+        advance() // (
+        val items = ArrayList<BloodType>()
+        parseCommaSeparatedUntil("rparen", items)
+        if (kind() == "arrow") {
+            advance()
+            val ret = parseType() ?: BloodType.Unknown
+            return BloodType.Function(items, ret)
+        }
+        return when {
+            items.isEmpty() -> BloodType.Builtin("()")
+            items.size == 1 -> items[0]
+            else -> BloodType.Tuple(items)
+        }
+    }
+
+    private fun parseBracketType(): BloodType? {
+        advance() // [
+        if (kind() == "rbracket") {
+            advance()
+            return BloodType.Slice(BloodType.Unknown)
+        }
+        val element = parseType() ?: BloodType.Unknown
+        if (kind() == "semicolon") {
+            val size = StringBuilder()
+            advance()
+            var guard = 0
+            while (kind() != null && kind() != "rbracket" && guard++ < 256) {
+                size.append(peek()?.text)
+                advance()
+            }
+            if (kind() == "rbracket") advance()
+            return BloodType.Array(element, size.toString().takeIf { it.isNotEmpty() })
+        }
+        if (kind() == "rbracket") advance()
+        return BloodType.Slice(element)
+    }
+
+    private fun parseCommaSeparatedUntil(closeKind: String, out: MutableList<BloodType>) {
+        var guard = 0
+        while (guard++ < 512) {
+            if (kind() == null) return
+            if (kind() == closeKind) {
+                advance()
+                return
+            }
+            if (kind() == "comma") {
+                advance()
+                continue
+            }
+            out.add(parseListItem())
+        }
+    }
+
+    /**
+     * One entry of a type list. An entry that is no known type (an unresolved name, a const
+     * generic argument) still counts, so the entries after it keep their positions.
+     */
+    private fun parseListItem(): BloodType {
+        val before = pos
+        val type = parseType()
+        if (pos == before) advance()
+        return type ?: BloodType.Unknown
+    }
+
+    private fun parseNamedPath(): BloodType? {
+        val first = advance() ?: return null
+        val segments = ArrayList<String>()
+        segments.add(first.text)
+        while (kind() == "dot" && peek(1)?.kind == "ident") {
+            advance() // .
+            segments.add(advance()!!.text)
+        }
+        val args = ArrayList<BloodType>()
+        if (kind() == "lt") {
+            advance()
+            var guard = 0
+            while (guard++ < 256) {
+                if (kind() == null) break
+                if (kind() == "gt") {
+                    advance()
+                    break
+                }
+                if (kind() == "comma") {
+                    advance()
+                    continue
+                }
+                args.add(parseListItem())
+            }
+        }
+        return resolveNamed(segments, args)
+    }
+
+    private fun resolveNamed(segments: List<String>, args: List<BloodType>): BloodType? {
+        if (segments.size == 1) env[segments[0]]?.let { return it }
+        val decl = BloodLookup.resolvePath(segments, offset, ctx.file, ctx.model, ctx.snapshot)
+        if (decl != null) {
+            return if (decl.kind in T.TYPE_LIKE_KINDS) BloodType.Resolved(decl.element, args) else null
+        }
+        if (segments.size > 1 && segments.first() == "std") return BloodType.Builtin(segments.last(), args, segments.joinToString("."))
+        return if (segments.size == 1) builtinType(segments[0], args) else null
+    }
+}

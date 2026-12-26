@@ -13,7 +13,7 @@ class DeclarationIndex : ScalarIndexExtension<String>() {
 
     override fun getKeyDescriptor() = EnumeratorStringDescriptor.INSTANCE
 
-    override fun getVersion() = 2
+    override fun getVersion() = 3
 
     override fun dependsOnFileContent() = true
 
@@ -23,6 +23,7 @@ class DeclarationIndex : ScalarIndexExtension<String>() {
         DataIndexer<String, Void, FileContent> { input ->
             val result = HashMap<String, Void?>()
             PsiTreeUtil.processElements(input.psiFile) { n ->
+                n.bloodTestName()?.let { result[testUrl(it)] = null }
                 if (n is NameNode && n.kind != null && !n.isLocal && n.ownerBlock() == null) {
                     result[n.name] = null
                     if (n.kind in typeKinds) result[TYPE_PREFIX + n.name] = null
@@ -41,7 +42,7 @@ class DeclarationIndex : ScalarIndexExtension<String>() {
             if (DumbService.isDumb(project)) return emptyArray()
             return FileBasedIndex.getInstance()
                 .getAllKeys(id, project)
-                .filter { it.startsWith(TYPE_PREFIX) == typesOnly }
+                .filter { if (typesOnly) it.startsWith(TYPE_PREFIX) else ':' !in it }
                 .map { it.removePrefix(TYPE_PREFIX) }
                 .toTypedArray()
         }
@@ -53,8 +54,8 @@ class DeclarationIndex : ScalarIndexExtension<String>() {
                     .getContainingFiles(id, name, GlobalSearchScope.projectScope(project))
             val manager = PsiManager.getInstance(project)
             return files.flatMap { file ->
-                manager.findFile(file)?.names().orEmpty().filter {
-                    it.name == name && it.kind != null && !it.isLocal && it.ownerBlock() == null
+                manager.findFile(file)?.declarationsByName()?.get(name).orEmpty().filter {
+                    !it.isLocal && it.ownerBlock() == null
                 }
             }
         }

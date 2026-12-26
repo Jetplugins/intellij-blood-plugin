@@ -7,6 +7,10 @@
  <depends>com.redhat.devtools.lsp4ij</depends>
  <extensions defaultExtensionNs="com.intellij">
     <fileType name="Blood" language="Blood" implementationClass="dev.jetplugins.blood.BloodFileType" fieldName="INSTANCE" extensions="blood"/>
+    <lang.fileViewProviderFactory language="Blood" implementationClass="dev.jetplugins.blood.BloodViews"/>
+    <lang.parserDefinition language="BloodExpression" implementationClass="dev.jetplugins.blood.engine.parser.BloodParserDefinition"/>
+    <lang.findUsagesProvider language="BloodExpression" implementationClass="dev.jetplugins.blood.engine.findusages.BloodFindUsagesProvider"/>
+    <completion.contributor language="Blood" implementationClass="dev.jetplugins.blood.engine.editor.BloodCompletionContributor" order="first"/>
     <lang.parserDefinition language="Blood" implementationClass="dev.jetplugins.blood.BloodParser"/>
     <lang.syntaxHighlighterFactory language="Blood" implementationClass="dev.jetplugins.blood.HighlightFactory"/>
     <annotator language="Blood" implementationClass="dev.jetplugins.blood.Semantic"/>

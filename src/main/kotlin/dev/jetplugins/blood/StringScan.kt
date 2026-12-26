@@ -29,10 +29,6 @@ internal class StringScan(val s: CharSequence, val limit: Int = s.length) {
                     end += if (block) 3 else 1
                     return true
                 }
-                at() == '\n' && !block -> {
-                    end++
-                    return false
-                }
                 at() == '\\' -> {
                     val from = end++
                     if (end >= limit) return false
