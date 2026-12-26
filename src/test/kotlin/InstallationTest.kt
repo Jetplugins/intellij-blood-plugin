@@ -1,0 +1,59 @@
+package dev.jetplugins.blood
+
+import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProcessCanceledException
+import java.io.IOException
+import java.nio.file.Files
+import junit.framework.TestCase
+
+class InstallationTest : TestCase() {
+    fun testInterruptedAndCancelledDownloadsLeaveNoPartialCompiler() {
+        val root = Files.createTempDirectory("Blood installation ").toFile()
+        val destination = root.resolve(release)
+        try {
+            val interrupted = runCatching {
+                Installer.installInto(EmptyProgressIndicator(), destination) {
+                    it.writeText("incomplete")
+                    throw IOException("connection closed")
+                }
+            }
+            assertTrue(interrupted.exceptionOrNull() is IOException)
+            assertTrue(root.listFiles()!!.isEmpty())
+            val indicator = EmptyProgressIndicator()
+            val cancelled = runCatching {
+                Installer.installInto(indicator, destination) {
+                    it.writeText("cancelled")
+                    indicator.cancel()
+                }
+            }
+            assertTrue(cancelled.exceptionOrNull() is ProcessCanceledException)
+            assertTrue(root.listFiles()!!.isEmpty())
+            val invalid = runCatching {
+                Installer.installInto(EmptyProgressIndicator(), destination) {
+                    it.writeText("truncated archive")
+                }
+            }
+            assertTrue(invalid.exceptionOrNull()?.message.orEmpty().contains("checksum"))
+            assertTrue(root.listFiles()!!.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    fun testExistingToolchainIsNotOverwritten() {
+        val root = Files.createTempDirectory("Blood installation ").toFile()
+        try {
+            val directory = root.resolve(release).apply { mkdirs() }
+            val binary = directory.resolve(executableName).apply { writeText("installed") }
+            assertEquals(
+                binary,
+                Installer.installInto(EmptyProgressIndicator(), directory) {
+                    fail("Unexpected download")
+                },
+            )
+            assertEquals("installed", binary.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

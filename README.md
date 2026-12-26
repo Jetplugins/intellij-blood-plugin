@@ -18,7 +18,7 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 
 - **Navigate → Call Hierarchy** shows callers and callees. **Type Hierarchy** and **Go to Implementation** follow explicit trait implementations.
 - **Parameter Info** shows the active argument. **Go to Declaration** opens a read-only copy of a library definition with its documentation or body when available. In trusted projects the plugin runs `blood --json show` offline. If the compiler cannot return a definition, the editor opens the corresponding line in the installed signature index. Workspace member globs can resolve to several packages.
-- **Refactor → Change Signature** opens a parameter table. Reorder or rename parameters, remove unused ones, or add a parameter with a literal for existing callers. Use the file selector in the diff to review each change. Apply the proposal in one undoable operation.
+- **Refactor → Change Signature** opens a parameter table. Reorder or rename parameters, remove unused ones, or add a parameter with a literal for existing callers. Use the file selector in the diff to review each change. Apply the proposal in one undoable operation. Use Alt+Up or Alt+Down to move the selected parameter. For `move` and `mut`, Blood Pro preserves passing modes and requires the compiler to check the edited package.
 - **Refactor → Move Blood Declaration** moves a free declaration, including documentation and attributes, into an existing file in its namespace. **Extract Blood Trait** generates a trait and forwarding implementation for eligible companion methods.
 - **Extract Function** also handles consecutive typed numeric bindings that produce a single result. **Introduce Parameter** and **Inline Function** can update callers in sibling files.
 
@@ -32,4 +32,4 @@ Use **Settings → Editor → Code Style → Blood** to customize indentation, o
 
 Read the [verification guide and coverage limits](docs/verification.md) before using the preview on a large workspace. JDK 21 is required for the build and JDK 25 for UI Driver. Run `./gradlew check verifyPluginStructure verifyPlugin` and `./gradlew integrationTest`.
 
-The protected distribution is built by `./gradlew buildPlugin`. Register and confirm the Marketplace product code before publishing. Keep the development build and UI test fixture local.
+The protected distribution is built by `./gradlew buildPlugin`. The confirmed Marketplace product code is `PBLOODPRO`. To sign and verify the protected ZIP, supply `CERTIFICATE_CHAIN`, `PRIVATE_KEY` and the key's `PRIVATE_KEY_PASSWORD` if needed through your secret store and run `./gradlew verifyPluginSignature`. Keep development and UI test fixtures local.

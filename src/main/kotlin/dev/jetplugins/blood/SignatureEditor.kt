@@ -7,34 +7,44 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.*
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import javax.swing.*
 import javax.swing.table.AbstractTableModel
 
 internal class SignatureEditor(private val fn: NameNode) : DialogWrapper(fn.project) {
     private val rows = Migration.parameters(fn).toMutableList()
+    private val ownership = rows.any { it.mode.isNotEmpty() }
     private val preview = JBLabel()
     private val model =
         object : AbstractTableModel() {
-            override fun getColumnCount() = 3
+            override fun getColumnCount() = if (ownership) 4 else 3
 
             override fun getRowCount() = rows.size
 
             override fun getColumnName(column: Int) =
-                listOf("Name", "Type", "Value at calls")[column]
+                listOf("Name", "Type", "Value at calls", "Passing")[column]
 
             override fun isCellEditable(row: Int, column: Int) =
-                column != 2 || rows[row].original == null
+                when (column) {
+                    0 -> true
+                    1 -> rows[row].mode.isEmpty()
+                    2 -> rows[row].original == null
+                    else -> false
+                }
 
             override fun getValueAt(row: Int, column: Int): String =
                 with(rows[row]) {
                     when (column) {
                         0 -> name
                         1 -> type
-                        else -> if (original == null) value else "Keep argument"
+                        2 -> if (original == null) value else "Keep argument"
+                        else -> mode.ifEmpty { "Default" }
                     }
                 }
 
             override fun setValueAt(input: Any?, row: Int, column: Int) {
+                if (!isCellEditable(row, column)) return
                 val text = input?.toString()?.trim().orEmpty()
                 rows[row] =
                     with(rows[row]) {
@@ -51,6 +61,8 @@ internal class SignatureEditor(private val fn: NameNode) : DialogWrapper(fn.proj
     private val table =
         JBTable(model).apply {
             accessibleContext.accessibleName = "Blood parameters"
+            accessibleContext.accessibleDescription =
+                "Edit a parameter with F2. Use Alt and the Up or Down arrow to reorder it."
             selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
             tableHeader.reorderingAllowed = false
             emptyText.text = "No parameters"
@@ -62,21 +74,25 @@ internal class SignatureEditor(private val fn: NameNode) : DialogWrapper(fn.proj
 
     private fun updateButtons() {
         val index = table.selectedRow
-        remove.isEnabled = index >= 0
+        remove.isEnabled = rows.getOrNull(index)?.mode == ""
         up.isEnabled = index > 0
         down.isEnabled = index >= 0 && index < rows.lastIndex
     }
 
     private fun updatePreview() {
-        val text = "fn " + fn.name + rows.joinToString(", ", "(", ")") { it.name + ": " + it.type }
+        val text = "fn " + fn.name + rows.joinToString(", ", "(", ")") { it.declaration }
         preview.text = text
+        preview.accessibleContext.accessibleName = "Proposed signature $text"
         preview.toolTipText = text
         updateButtons()
     }
 
     private fun select(index: Int) {
         model.fireTableDataChanged()
-        if (rows.isNotEmpty()) table.setRowSelectionInterval(index, index)
+        if (rows.isNotEmpty()) {
+            table.setRowSelectionInterval(index, index)
+            table.scrollRectToVisible(table.getCellRect(index, 0, true))
+        }
         updatePreview()
         table.requestFocusInWindow()
     }
@@ -103,6 +119,15 @@ internal class SignatureEditor(private val fn: NameNode) : DialogWrapper(fn.proj
         }
         up.addActionListener { move(-1) }
         down.addActionListener { move(1) }
+        for ((button, key) in listOf(up to KeyEvent.VK_UP, down to KeyEvent.VK_DOWN)) {
+            val stroke = KeyStroke.getKeyStroke(key, InputEvent.ALT_DOWN_MASK)
+            table.registerKeyboardAction(
+                { if (button.isEnabled) button.doClick(0) },
+                stroke,
+                JComponent.WHEN_FOCUSED,
+            )
+            button.toolTipText = button.text + if (button === up) " (Alt+Up)" else " (Alt+Down)"
+        }
         init()
         select(0)
     }
@@ -128,9 +153,13 @@ internal class SignatureEditor(private val fn: NameNode) : DialogWrapper(fn.proj
             cell(up)
             cell(down)
         }
+        if (ownership)
+            row {
+                comment("Blood checks ownership before applying changes. Passing modes stay fixed.")
+            }
         row {
             comment(
-                "New parameters need a literal value for existing calls. Review all affected files before applying."
+                "Use Alt+↑ or Alt+↓ to reorder. New parameters need a literal value for existing calls."
             )
         }
         if (!fn.privateItem())

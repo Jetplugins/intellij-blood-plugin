@@ -10,7 +10,11 @@ data class Parameter(
     val name: String,
     val type: String,
     val value: String = "",
-)
+    val mode: String = "",
+) {
+    val declaration
+        get() = (if (mode.isEmpty()) "" else "$mode ") + "$name: $type"
+}
 
 fun NameNode.body(): PsiElement? {
     if (kind !in typeKinds && kind != "fn") return null
@@ -76,11 +80,16 @@ object Migration {
             "Choose a top-level function without a receiver"
         }
         return parts(fn.parent.lastChild, true).map {
-            val name = it.substringBefore(':').trim()
-            require(valid(name) && ':' in it) {
-                "Only named parameters without modifiers are supported"
+            val prefix = it.substringBefore(':').trim().split(Regex("""\s+"""))
+            val name = prefix.last()
+            val mode = if (prefix.size == 1) "" else prefix.first()
+            require(prefix.size <= 2 && mode in setOf("", "move", "mut")) {
+                "Only named parameters with optional move or mut are supported"
             }
-            Parameter(name, name, it.substringAfter(':').trim())
+            require(valid(name) && ':' in it) {
+                "Enter a named parameter with a type"
+            }
+            Parameter(name, name, it.substringAfter(':').trim(), mode = mode)
         }
     }
 
@@ -90,6 +99,10 @@ object Migration {
         val body = requireNotNull(fn.body())
         val names = rows.map { it.name }
         val retained = rows.mapNotNull { it.original }
+        val ownership = original.any { it.mode.isNotEmpty() }
+        require(original.filter { it.mode.isNotEmpty() }.all { it.name in retained }) {
+            "Removing an ownership parameter could discard a move or mutation"
+        }
         require(
             names.all(::valid) &&
                 names.distinct().size == names.size &&
@@ -104,7 +117,8 @@ object Migration {
                     mutableListOf(
                         Edit(
                             arguments.textRange,
-                            rows.joinToString(", ", "(", ")") { it.name + ": " + it.type },
+                            rows.joinToString(", ", "(", ")") { it.declaration },
+                            requiresCompiler = ownership,
                         )
                     )
             )
@@ -113,6 +127,11 @@ object Migration {
         for (row in rows) {
             val old = original.singleOrNull { it.name == row.original }
             require(row.original == null || old != null) { "Unknown parameter" }
+            require(
+                row.mode == old?.mode.orEmpty() && (row.mode.isEmpty() || row.type == old?.type)
+            ) {
+                "Preserve the passing mode and type of move and mut parameters"
+            }
             if (old?.type != row.type) {
                 require(simple.matches(row.type) && row.type !in keywords) { "Enter a type name" }
                 require(hasCompiler || old == null && row.type in primitives) {
@@ -183,7 +202,25 @@ object Migration {
                     "Function values cannot be migrated automatically"
                 }
                 val values = parts(requireNotNull(group), false)
-                require(values.size == positions.size && values.all { atom.matches(it) }) {
+                require(values.size == positions.size) {
+                    "The caller has a different number of arguments"
+                }
+                val owned = mutableSetOf<String>()
+                val bindings = values.mapIndexed { index, value ->
+                    val mode = original[index].mode
+                    if (mode.isEmpty()) value
+                    else {
+                        val match = Regex("""(move|mut)\s+([A-Za-z_]\w*)""").matchEntire(value)
+                        require(match != null && match.groupValues[1] == mode) {
+                            "Pass a single named value with $mode in " + other.name
+                        }
+                        match.groupValues[2].also { owned.add(it) }
+                    }
+                }
+                require(owned.all { binding -> bindings.count { it == binding } == 1 }) {
+                    "A moved or mutable value is used by more than one argument"
+                }
+                require(bindings.all { atom.matches(it) }) {
                     "Only direct calls with simple arguments can be migrated safely"
                 }
                 val update =

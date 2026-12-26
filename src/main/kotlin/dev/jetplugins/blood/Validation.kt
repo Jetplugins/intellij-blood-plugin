@@ -10,10 +10,13 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /** Typecheck a proposed edit without saving over any of the user's documents. */
-fun checkProposal(proposals: Map<PsiFile, String>): Boolean {
+fun checkProposal(proposals: Map<PsiFile, String>, requiresCompiler: Boolean = false): Boolean {
     val file = proposals.keys.first()
     val project = file.project
     val compiler = project.tools().binary()
+    require(!requiresCompiler || (compiler.isNotBlank() && file.virtualFile?.manifest() != null)) {
+        "Open a Blood package and configure the compiler to verify ownership changes"
+    }
     if (compiler.isEmpty()) return true
     require(TrustedProjects.isProjectTrusted(project)) {
         "Trust this project before checking edits with Blood"

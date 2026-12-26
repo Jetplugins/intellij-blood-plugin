@@ -135,7 +135,7 @@ fun productDescriptorErrors(xml: ByteArray): List<String> {
     val descriptor = descriptors.single()
     return buildList {
         val code = descriptor.getAttribute("code")
-        if (!Regex("P[A-Z]{3,14}").matches(code)) add("Product code must contain 4–15 uppercase letters and start with P")
+        if (code != "PBLOODPRO") add("The Blood Pro Marketplace product code must be PBLOODPRO")
         val date = descriptor.getAttribute("release-date")
         if (!Regex("[0-9]{8}").matches(date) || runCatching { LocalDate.parse(date, DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT)) }.isFailure) add("release-date must be a real date in YYYYMMDD format")
         val version = descriptor.getAttribute("release-version")

@@ -91,7 +91,19 @@ class BloodServer : LanguageServerFactory, LanguageServerEnablementSupport {
 }
 
 object Installer {
-    fun install(indicator: ProgressIndicator): File {
+    fun install(indicator: ProgressIndicator): File =
+        installInto(indicator, managed) { archive ->
+            HttpRequests.request(
+                    "https://github.com/anomalyco/blood/releases/download/v$release/${archive.name}"
+                )
+                .connect { it.saveToFile(archive, indicator) }
+        }
+
+    internal fun installInto(
+        indicator: ProgressIndicator,
+        directory: File,
+        download: (File) -> Unit,
+    ): File {
         val os =
             when {
                 SystemInfo.isMac -> "macos"
@@ -112,17 +124,16 @@ object Installer {
             javaClass.getResourceAsStream("/checksums.txt")!!.bufferedReader().useLines { lines ->
                 lines.firstOrNull { it.endsWith("  $name") }?.substringBefore(' ')
             } ?: error("No official build for $os $arch")
-        val target = File(managed, executableName)
+        val target = File(directory, executableName)
         if (target.isFile) return target
-        val root = managed.parentFile.toPath()
+        val root = directory.parentFile.toPath()
         Files.createDirectories(root)
         val tmp = Files.createTempDirectory(root, "install-").toFile()
         try {
             val archive = File(tmp, name)
-            HttpRequests.request(
-                    "https://github.com/anomalyco/blood/releases/download/v$release/$name"
-                )
-                .connect { it.saveToFile(archive, indicator) }
+            indicator.checkCanceled()
+            download(archive)
+            indicator.checkCanceled()
             val digest = MessageDigest.getInstance("SHA-256")
             archive.inputStream().use { input ->
                 val bytes = ByteArray(65536)
@@ -147,7 +158,7 @@ object Installer {
                 "Compiler missing in archive"
             }
             indicator.checkCanceled()
-            Files.move(folder.toPath(), managed.toPath())
+            Files.move(folder.toPath(), directory.toPath())
             return target
         } finally {
             tmp.deleteRecursively()
@@ -224,14 +235,26 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
         group("Language server") {
             lateinit var enabled: Cell<javax.swing.JCheckBox>
             row { enabled = checkBox("Use the Blood language server").bindSelected(s::server) }
-            row("Additional arguments:") { textField().bindText(s::serverArgs).align(AlignX.FILL) }
+            row("Additional arguments:") {
+                    textField()
+                        .applyToComponent {
+                            accessibleContext.accessibleName = "Language server arguments"
+                        }
+                        .bindText(s::serverArgs)
+                        .align(AlignX.FILL)
+                }
                 .enabledIf(enabled.selected)
             row { checkBox("Run blood lint on saved files").bindSelected(s::lint) }
         }
         group("Debugging") {
             row { checkBox("Show Blood 0.0.23 values in LLDB").bindSelected(s::summaries) }
             row("LLDB DAP executable:") {
-                textFieldWithBrowseButton(project = project).bindText(s::adapter).align(AlignX.FILL)
+                textFieldWithBrowseButton(project = project)
+                    .applyToComponent {
+                        textField.accessibleContext.accessibleName = "LLDB DAP executable"
+                    }
+                    .bindText(s::adapter)
+                    .align(AlignX.FILL)
             }
         }
         group("Formatting") {
@@ -239,11 +262,21 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
             row { external = checkBox("Use an external formatter").bindSelected(s::external) }
             row("Executable:") {
                     textFieldWithBrowseButton(project = project)
+                        .applyToComponent {
+                            textField.accessibleContext.accessibleName = "Formatter executable"
+                        }
                         .bindText(s::formatter)
                         .align(AlignX.FILL)
                 }
                 .enabledIf(external.selected)
-            row("Arguments:") { textField().bindText(s::formatArgs).align(AlignX.FILL) }
+            row("Arguments:") {
+                    textField()
+                        .applyToComponent {
+                            accessibleContext.accessibleName = "Formatter arguments"
+                        }
+                        .bindText(s::formatArgs)
+                        .align(AlignX.FILL)
+                }
                 .enabledIf(external.selected)
                 .rowComment(
                     "The formatter must read from standard input and write to standard output."

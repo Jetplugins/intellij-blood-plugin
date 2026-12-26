@@ -77,10 +77,17 @@ private class Preview(titleText: String, private val files: List<Proposal>) :
 }
 
 internal fun review(title: String, changes: Map<PsiFile, List<Edit>>) {
+    Licensing.problem()?.let { throw IllegalArgumentException(it) }
     val files = changes.map { Proposal(it.key, it.value) }.filter { it.before != it.after }
     if (files.isEmpty() || !Preview(title, files).showAndGet()) return
     files.forEach { it.verify() }
-    if (!checkProposal(files.associate { it.file to it.after })) return
+    if (
+        !checkProposal(
+            files.associate { it.file to it.after },
+            files.any { item -> item.edits.any { it.requiresCompiler } },
+        )
+    )
+        return
     commitEdits(title, files)
 }
 

@@ -62,6 +62,7 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
     }
 
     override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState? {
+        Licensing.problem()?.let { throw ExecutionException(it) }
         if (executor.id != DefaultRunExecutor.EXECUTOR_ID) {
             if (verb != "run")
                 throw ExecutionException("Choose the run command to debug a Blood executable")
@@ -180,6 +181,11 @@ class RunEditor : SettingsEditor<BloodRun>() {
     private val cwd = com.intellij.openapi.ui.TextFieldWithBrowseButton()
 
     init {
+        command.accessibleContext.accessibleName = "Blood command"
+        args.accessibleContext.accessibleName = "Command arguments"
+        args.accessibleContext.accessibleDescription =
+            "For run, use two hyphens before program arguments"
+        cwd.textField.accessibleContext.accessibleName = "Working directory"
         cwd.addBrowseFolderListener(
             null,
             com.intellij.openapi.fileChooser.FileChooserDescriptorFactory

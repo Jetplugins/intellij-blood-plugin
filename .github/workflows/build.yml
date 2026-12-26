@@ -37,7 +37,9 @@ jobs:
       - run: python scripts/test_lsp.py
       - name: Verify LLDB summaries and stepping
         if: runner.os == 'macOS'
-        run: python scripts/test_lldb.py
+        run: |
+          python scripts/test_lldb.py
+          python scripts/test_dap.py
       - name: Exercise official Blood tools
         working-directory: samples/hello
         shell: bash

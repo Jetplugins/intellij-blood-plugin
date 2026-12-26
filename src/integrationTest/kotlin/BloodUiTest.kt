@@ -1,5 +1,6 @@
 import com.intellij.driver.client.Remote
 import com.intellij.driver.client.service
+import com.intellij.driver.model.LockSemantics
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.*
 import com.intellij.driver.sdk.ui.*
@@ -32,7 +33,8 @@ class BloodUiTest {
                 .replace(
                     "    std.sys.Stdio.write_out(greet())?",
                     """    let message = greet()
-    let status = Option.Some(42u64)
+    let answer = 42u64
+    let status = Option.Some(answer)
     std.sys.Stdio.write_out(message)?
     assert status is .Some(42)""",
                 ),
@@ -41,8 +43,9 @@ class BloodUiTest {
             root.resolve("pricing.blood"),
             """namespace hello
 
-priv fn total(price: u64, quantity: u64) -> u64 {
-    price * quantity
+priv fn total(mut price: u64, move quantity: Vec<u64>) -> u64 {
+    price = price * quantity.len()
+    price
 }
 """,
         )
@@ -51,7 +54,9 @@ priv fn total(price: u64, quantity: u64) -> u64 {
             """namespace hello
 
 priv fn invoice() -> u64 {
-    total(20, 3)
+    let price = 20u64
+    let quantity = Vec.new<u64>()
+    total(mut price, move quantity)
 }
 """,
         )
@@ -143,6 +148,14 @@ priv fn invoice() -> u64 {
                     driver.invokeAction("Blood.Settings", now = false, component = editor.component)
                     ui.dialog(title = "Settings", titleContains = true) {
                         button("Detect").shouldBe(present)
+                        for (name in
+                            listOf(
+                                "Blood executable",
+                                "Language server arguments",
+                                "LLDB DAP executable",
+                                "Formatter executable",
+                                "Formatter arguments",
+                            )) textField { byAccessibleName(name) }.shouldBe(present)
                         capture("settings", component)
                         val settings = driver.cast(component, Window::class)
                         driver.withContext(OnDispatcher.EDT) {
@@ -205,9 +218,40 @@ priv fn invoice() -> u64 {
                         capture("tests", component)
                     }
                     if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
+                        driver.withContext(OnDispatcher.EDT) {
+                            frame.setBounds(35, 25, 1100, 820)
+                            frame.toFront()
+                        }
                         editor.setFocus()
+                        val manager =
+                            driver.service(BloodUiDebuggerManager::class, requireNotNull(project))
+                        editor.moveCaretToOffset(editor.text.indexOf("let status"))
+                        driver.invokeAction("ToggleLineBreakpoint", component = editor.component)
+                        fun breakpointReady(line: Int) =
+                            driver.withContext(
+                                OnDispatcher.EDT,
+                                semantics = LockSemantics.READ_ACTION,
+                            ) {
+                                manager.getBreakpointManager().getAllBreakpoints().any {
+                                    it.getSourcePosition()?.getLine() == line
+                                }
+                            }
+                        waitFor("Conditional breakpoint registered", 12.seconds) {
+                            breakpointReady(9)
+                        }
+                        driver.withContext(
+                            OnDispatcher.EDT,
+                            semantics = LockSemantics.WRITE_ACTION,
+                        ) {
+                            manager
+                                .getBreakpointManager()
+                                .getAllBreakpoints()
+                                .single { it.getSourcePosition()?.getLine() == 9 }
+                                .setCondition("answer == 0")
+                        }
                         editor.moveCaretToOffset(editor.text.indexOf("std.sys.Stdio.write_out"))
                         driver.invokeAction("ToggleLineBreakpoint", component = editor.component)
+                        waitFor("Output breakpoint registered", 12.seconds) { breakpointReady(10) }
                         val runs = driver.service(BloodUiRunManager::class, requireNotNull(project))
                         driver.withContext(OnDispatcher.EDT) {
                             runs.setSelectedConfiguration(
@@ -217,11 +261,12 @@ priv fn invoice() -> u64 {
                         editor.setFocus()
                         driver.invokeAction("Debug", now = false, component = editor.component)
 
-                        val manager =
-                            driver.service(BloodUiDebuggerManager::class, requireNotNull(project))
-                        waitFor("Break on main.blood line 10", 60.seconds) {
+                        waitFor(
+                            "Skip false condition and break on main.blood line 11",
+                            60.seconds,
+                        ) {
                             manager.getDebugSessions().singleOrNull()?.let {
-                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 9
+                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 10
                             } == true
                         }
                         val variables = tree("//div[@class='XDebuggerTree' and @visible='true']")
@@ -245,11 +290,40 @@ priv fn invoice() -> u64 {
                                 it.contains("message") && it.contains("hello from hello")
                             } && values.any { it.contains("status") && it.contains("Some(42)") }
                         }
+                        driver.withContext(OnDispatcher.EDT) {
+                            val session =
+                                driver.cast(
+                                    manager.getDebugSessions().single(),
+                                    BloodSessionImpl::class,
+                                )
+                            val expression =
+                                driver.utility(BloodExpressionFactory::class).fromText("answer")
+                            session
+                                .getSessionTab()
+                                .getWatchesView()
+                                .addWatchExpression(expression, 0, false)
+                        }
+                        waitFor("Watch shows answer separately from Locals", 20.seconds) {
+                            variables.collectExpandedPaths().any { entry ->
+                                entry.path.none { it.contains("Locals") } &&
+                                    entry.path.last().let {
+                                        it.contains("answer") && it.contains("42")
+                                    }
+                            }
+                        }
+                        driver.withContext(OnDispatcher.EDT) {
+                            val panel =
+                                driver
+                                    .utility(BloodToolWindows::class)
+                                    .getInstance(requireNotNull(project))
+                                    .getToolWindow("Debug")
+                            panel.stretchHeight(325 - panel.getDecorator().height)
+                        }
                         capture("debug", component)
                         driver.invokeAction("StepOver", component = editor.component)
                         waitFor("Step to assertion", 20.seconds) {
                             manager.getDebugSessions().singleOrNull()?.let {
-                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 10
+                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 11
                             } == true
                         }
                         driver.invokeAction("Resume", component = editor.component)
@@ -280,7 +354,16 @@ priv fn invoice() -> u64 {
                         component = pricing.component,
                     )
                     ui.dialog(title = "Change Blood Signature") {
-                        button("Move Down").click()
+                        x("//div[@accessiblename='Blood parameters']").shouldBe(present)
+                        // The table's own shortcut and accessible feedback are under test.
+                        @Suppress("OPT_IN_USAGE")
+                        keyboard {
+                            hotKey(java.awt.event.KeyEvent.VK_ALT, java.awt.event.KeyEvent.VK_DOWN)
+                        }
+                        x(
+                                "//div[@accessiblename='Proposed signature fn total(move quantity: Vec<u64>, mut price: u64)']"
+                            )
+                            .shouldBe(present)
                         capture("signature", component)
                         button("Preview Changes").click()
                     }
@@ -290,13 +373,15 @@ priv fn invoice() -> u64 {
                         button("Refactor").click()
                     }
                     waitFor("Declaration migrated", 60.seconds) {
-                        pricing.text.contains("total(quantity: u64, price: u64)")
+                        pricing.text.contains("total(move quantity: Vec<u64>, mut price: u64)")
                     }
                 }
                 openFile("invoice.blood", singleProject(), waitForCodeAnalysis = false)
                 ideFrame {
                     val invoice = codeEditorForFile("invoice.blood")
-                    waitFor("Caller migrated", 20.seconds) { invoice.text.contains("total(3, 20)") }
+                    waitFor("Caller migrated", 20.seconds) {
+                        invoice.text.contains("total(move quantity, mut price)")
+                    }
                 }
                 if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
                     openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
@@ -377,10 +462,46 @@ interface BloodEditor {
 
 @Remote("com.intellij.xdebugger.XDebuggerManager", plugin = "dev.jetplugins.blood")
 interface BloodUiDebuggerManager {
+    fun getBreakpointManager(): BloodBreakpoints
+
     fun getCurrentSession(): BloodUiDebugSession?
 
     fun getDebugSessions(): Array<BloodUiDebugSession>
 }
+
+@Remote("com.intellij.xdebugger.breakpoints.XBreakpointManager")
+interface BloodBreakpoints {
+    fun getAllBreakpoints(): Array<BloodBreakpoint>
+}
+
+@Remote("com.intellij.xdebugger.breakpoints.XBreakpoint")
+interface BloodBreakpoint {
+    fun getSourcePosition(): BloodUiSourcePosition?
+
+    fun setCondition(expression: String)
+}
+
+@Remote("com.intellij.xdebugger.impl.XDebugSessionImpl")
+interface BloodSessionImpl {
+    fun getSessionTab(): BloodDebugTab
+}
+
+@Remote("com.intellij.xdebugger.impl.ui.XDebugSessionTab")
+interface BloodDebugTab {
+    fun getWatchesView(): BloodWatches
+}
+
+@Remote("com.intellij.xdebugger.impl.frame.XWatchesView")
+interface BloodWatches {
+    fun addWatchExpression(expression: BloodWatchExpression, index: Int, navigate: Boolean)
+}
+
+@Remote("com.intellij.xdebugger.impl.breakpoints.XExpressionImpl")
+interface BloodExpressionFactory {
+    fun fromText(text: String): BloodWatchExpression
+}
+
+@Remote("com.intellij.xdebugger.XExpression") interface BloodWatchExpression
 
 @Remote("com.intellij.xdebugger.XDebugSession", plugin = "dev.jetplugins.blood")
 interface BloodUiDebugSession {
@@ -456,4 +577,18 @@ interface BloodGeneratorList {
 @Remote("javax.swing.JComboBox")
 interface BloodTemplateCombo {
     fun setSelectedIndex(index: Int)
+}
+
+@Remote("com.intellij.openapi.wm.ToolWindowManager")
+interface BloodToolWindows {
+    fun getInstance(project: Project): BloodToolWindows
+
+    fun getToolWindow(id: String): BloodToolWindow
+}
+
+@Remote("com.intellij.openapi.wm.impl.ToolWindowImpl")
+interface BloodToolWindow {
+    fun stretchHeight(delta: Int)
+
+    fun getDecorator(): com.intellij.driver.sdk.ui.remote.Component
 }

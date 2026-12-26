@@ -31,9 +31,15 @@ dependencies {
         plugin("com.redhat.devtools.lsp4ij:${bloodLsp4ijVersion.get()}")
         testFramework(TestFrameworkType.Platform)
         pluginVerifier(providers.gradleProperty("blood.verify.cli.version").orElse("1.411"))
+        zipSigner("0.1.45")
     }
 }
 intellijPlatform {
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
     publishing {
         token = providers.environmentVariable("PUBLISH_TOKEN")
         channels = providers.environmentVariable("PUBLISH_CHANNEL")
@@ -177,6 +183,15 @@ val verifyPluginDistribution = tasks.register<VerifyPluginDistributionTask>("ver
 }
 tasks.check {
     dependsOn("verifyPluginProjectConfiguration", verifyProductDescriptor, verifyObfuscation, verifyPluginDistribution)
+}
+tasks.named("signPlugin") { dependsOn(verifyPluginDistribution) }
+tasks.named("verifyPluginSignature") { dependsOn("signPlugin") }
+tasks.named("publishPlugin") {
+    dependsOn(verifyPluginDistribution)
+    if (providers.environmentVariable("CERTIFICATE_CHAIN").isPresent ||
+        providers.environmentVariable("PRIVATE_KEY").isPresent) {
+        dependsOn("verifyPluginSignature")
+    }
 }
 
 // Local development/test fixtures are never inputs to buildPlugin or publishing.

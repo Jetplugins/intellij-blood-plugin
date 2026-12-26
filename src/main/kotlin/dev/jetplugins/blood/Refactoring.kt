@@ -27,7 +27,11 @@ internal fun PsiElement.target(): NameNode? {
     return if (n.kind != null) n else n.reference?.resolve() as? NameNode
 }
 
-data class Edit(val range: TextRange, val replacement: String)
+data class Edit(
+    val range: TextRange,
+    val replacement: String,
+    val requiresCompiler: Boolean = false,
+)
 
 fun applyEdits(source: String, edits: List<Edit>): String {
     val result = StringBuilder(source)
