@@ -4,6 +4,7 @@ import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.*
 import com.intellij.driver.sdk.ui.*
 import com.intellij.driver.sdk.ui.components.common.codeEditorForFile
+import com.intellij.driver.sdk.ui.components.common.dialogs.newProjectDialog
 import com.intellij.driver.sdk.ui.components.common.editor.completionList
 import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.driver.sdk.ui.components.elements.*
@@ -28,6 +29,36 @@ class BloodUiTest {
     fun editAndComplete() {
         val root = Files.createTempDirectory("blood-ui").resolve("hello")
         Path.of("samples/hello").toFile().copyRecursively(root.toFile())
+        val main = root.resolve("main.blood")
+        Files.writeString(
+            main,
+            Files.readString(main)
+                .replace(
+                    "    std.sys.Stdio.write_out(greet())?",
+                    """    let message = greet()
+    let status = Option.Some(42u64)
+    std.sys.Stdio.write_out(message)?
+    assert status is .Some(42)""",
+                ),
+        )
+        Files.writeString(
+            root.resolve("pricing.blood"),
+            """namespace hello
+
+priv fn total(price: u64, quantity: u64) -> u64 {
+    price * quantity
+}
+""",
+        )
+        Files.writeString(
+            root.resolve("invoice.blood"),
+            """namespace hello
+
+priv fn invoice() -> u64 {
+    total(20, 3)
+}
+""",
+        )
         Files.createDirectories(root.resolve(".idea"))
         Files.writeString(
             root.resolve(".idea/workspace.xml"),
@@ -75,6 +106,28 @@ class BloodUiTest {
             .useDriverAndCloseIde {
                 waitForProjectOpen(120.seconds)
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
+                fun capture(
+                    name: String,
+                    target: com.intellij.driver.sdk.ui.remote.Component,
+                ) {
+                    Thread.sleep(1300)
+                    if (System.getenv("BLOOD_SCREENSHOTS") == "true") {
+                        val rect = withContext(OnDispatcher.EDT) { target.getBounds() }
+                        val output = Files.createDirectories(Path.of("build/gallery"))
+                        check(
+                            ProcessBuilder(
+                                    "/usr/sbin/screencapture",
+                                    "-x",
+                                    "-R" +
+                                        listOf(rect.x, rect.y, rect.width, rect.height)
+                                            .joinToString(","),
+                                    output.resolve("$name.png").toString(),
+                                )
+                                .start()
+                                .waitFor() == 0
+                        )
+                    } else if (System.getenv("CI") == "true") takeScreenshot(name)
+                }
                 ideFrame {
                     val editor = codeEditorForFile("main.blood")
                     editor.setFocus()
@@ -88,37 +141,15 @@ class BloodUiTest {
                         frame.toFront()
                         driver.cast(editor.editor, BloodEditor::class).setFontSize(18)
                     }
-                    fun capture(
-                        name: String,
-                        target: com.intellij.driver.sdk.ui.remote.Component = component,
-                    ) {
-                        Thread.sleep(1300)
-                        if (System.getenv("BLOOD_SCREENSHOTS") == "true") {
-                            val rect = driver.withContext(OnDispatcher.EDT) { target.getBounds() }
-                            val output = Files.createDirectories(Path.of("build/gallery"))
-                            check(
-                                ProcessBuilder(
-                                        "/usr/sbin/screencapture",
-                                        "-x",
-                                        "-R" +
-                                            listOf(rect.x, rect.y, rect.width, rect.height)
-                                                .joinToString(","),
-                                        output.resolve("$name.png").toString(),
-                                    )
-                                    .start()
-                                    .waitFor() == 0
-                            )
-                        } else if (System.getenv("CI") == "true") driver.takeScreenshot(name)
-                    }
                     driver.invokeAction("HideAllWindows", now = false, component = editor.component)
                     Thread.sleep(11500)
                     driver.withContext(OnDispatcher.EDT) { frame.toFront() }
                     editor.setFocus()
-                    capture("editor")
+                    capture("editor", component)
                     editor.moveCaretToOffset(editor.text.lastIndexOf("greet()") + 3)
                     driver.invokeAction("CodeCompletion", now = false, component = editor.component)
                     waitFor("Blood completion", 30.seconds) { completionList().present() }
-                    capture("completion")
+                    capture("completion", component)
                     driver.invokeAction("EditorEscape", now = false, component = editor.component)
                     Thread.sleep(600)
                     driver.invokeAction("Blood.Settings", now = false, component = editor.component)
@@ -163,7 +194,7 @@ class BloodUiTest {
                         editor.setFocus()
                         driver.invokeAction("Run", now = false, component = editor.component)
                         Thread.sleep(3500)
-                        capture("test-launch")
+                        capture("test-launch", component)
                         fun results() =
                             driver.withContext(OnDispatcher.EDT) {
                                 driver
@@ -183,7 +214,7 @@ class BloodUiTest {
                             } == true
                         }
                         check(results()!!.getFailedTestCount() == 0)
-                        capture("tests")
+                        capture("tests", component)
                     }
                     if (System.getenv("BLOOD_DEBUG_TEST") == "true") {
                         editor.setFocus()
@@ -200,21 +231,136 @@ class BloodUiTest {
 
                         val manager =
                             driver.service(BloodUiDebuggerManager::class, requireNotNull(project))
-                        waitFor("Break on main.blood line 8", 60.seconds) {
+                        waitFor("Break on main.blood line 10", 60.seconds) {
                             manager.getDebugSessions().singleOrNull()?.let {
-                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 7
+                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 9
                             } == true
                         }
-                        capture("debug")
+                        val variables = tree("//div[@class='XDebuggerTree' and @visible='true']")
+                        waitFor("Locals group", 20.seconds) {
+                            variables.collectExpandedPaths().any {
+                                it.path.last().contains("Locals")
+                            }
+                        }
+                        val locals =
+                            variables.collectExpandedPaths().first {
+                                it.path.last().contains("Locals")
+                            }
+                        driver.withContext(OnDispatcher.EDT) {
+                            driver
+                                .cast(variables.component, JTreeComponent::class)
+                                .expandRow(locals.row)
+                        }
+                        waitFor("Rendered Blood values", 20.seconds) {
+                            val values = variables.collectExpandedPaths().map { it.path.last() }
+                            values.any {
+                                it.contains("message") && it.contains("hello from hello")
+                            } && values.any { it.contains("status") && it.contains("Some(42)") }
+                        }
+                        capture("debug", component)
+                        driver.invokeAction("StepOver", component = editor.component)
+                        waitFor("Step to assertion", 20.seconds) {
+                            manager.getDebugSessions().singleOrNull()?.let {
+                                it.isSuspended() && it.getCurrentPosition()?.getLine() == 10
+                            } == true
+                        }
                         driver.invokeAction("Resume", component = editor.component)
                         waitFor("Program exited", 20.seconds) {
                             manager.getDebugSessions().singleOrNull()?.isStopped() != false
                         }
                     }
                 }
+                if (System.getenv("BLOOD_LIGHT_TEST") == "true") {
+                    withContext(OnDispatcher.EDT) {
+                        val laf = utility(BloodThemes::class).getInstance()
+                        laf.setAutodetect(false)
+                        laf.setCurrentUIThemeLookAndFeel(laf.getDefaultLightLaf())
+                        laf.updateUI()
+                    }
+                }
+                openFile("pricing.blood", singleProject(), waitForCodeAnalysis = false)
+                ideFrame {
+                    val pricing = codeEditorForFile("pricing.blood")
+                    waitFor("Pricing file indexed after debugger shutdown", 120.seconds) {
+                        !driver.service(BloodDumb::class, requireNotNull(project)).isDumb()
+                    }
+                    pricing.setFocus()
+                    pricing.moveCaretToOffset(pricing.text.indexOf("total(") + 2)
+                    driver.invokeAction(
+                        "ChangeSignature",
+                        now = false,
+                        component = pricing.component,
+                    )
+                    ui.dialog(title = "Change Blood Signature") {
+                        button("Move Down").click()
+                        capture("signature", component)
+                        button("Preview Changes").click()
+                    }
+                    ui.dialog(title = "Change Signature") {
+                        button("Refactor").shouldBe(present)
+                        capture("preview", component)
+                        button("Refactor").click()
+                    }
+                    waitFor("Declaration migrated", 60.seconds) {
+                        pricing.text.contains("total(quantity: u64, price: u64)")
+                    }
+                }
+                openFile("invoice.blood", singleProject(), waitForCodeAnalysis = false)
+                ideFrame {
+                    val invoice = codeEditorForFile("invoice.blood")
+                    waitFor("Caller migrated", 20.seconds) { invoice.text.contains("total(3, 20)") }
+                }
+                if (System.getProperty("blood.test.ide.product") == "IU") {
+                    invokeAction("NewProject", now = false)
+                    newProjectDialog {
+                        // Driver 262's point-click overload is unavailable in the 252 robot.
+                        val generators = x("//div[@class='JBList']")
+                        val item = generators.waitOneText("Blood")
+                        driver.withContext(OnDispatcher.EDT) {
+                            val list = driver.cast(generators.component, BloodGeneratorList::class)
+                            val row = list.locationToIndex(item.point)
+                            list.setSelectedIndex(row)
+                            list.ensureIndexIsVisible(row)
+                        }
+                        val kind = comboBox { byAccessibleName("Blood project type") }
+                        kind.shouldBe(present)
+                        check(kind.getSelectedItem() == "Executable")
+                        nameTextField.text = "invoices"
+                        textField {
+                            and(byAccessibleName("Location:"), byClass("ExtendableTextField"))
+                        }
+                            .text =
+                            System.getProperty("java.io.tmpdir").let {
+                                Path.of(it).root.resolve("Projects").toString()
+                            }
+                        capture("project", component)
+                        val types = driver.cast(kind.component, BloodTemplateCombo::class)
+                        driver.withContext(OnDispatcher.EDT) { types.setSelectedIndex(2) }
+                        waitFor("Workspace manifest", 15.seconds) {
+                            kind.getSelectedItem() == "Workspace"
+                        }
+                        capture("workspace", component)
+                        button("Cancel").click()
+                    }
+                }
             }
     }
 }
+
+@Remote("com.intellij.ide.ui.LafManager")
+interface BloodThemes {
+    fun getInstance(): BloodThemes
+
+    fun setAutodetect(enabled: Boolean)
+
+    fun getDefaultLightLaf(): BloodTheme
+
+    fun setCurrentUIThemeLookAndFeel(theme: BloodTheme)
+
+    fun updateUI()
+}
+
+@Remote("com.intellij.ide.ui.laf.UIThemeLookAndFeelInfo") interface BloodTheme
 
 @Remote("com.intellij.openapi.project.DumbService")
 interface BloodDumb {
@@ -293,4 +439,18 @@ interface BloodUiTestResults {
     fun getFailedTestCount(): Int
 
     fun getIgnoredTestCount(): Int
+}
+
+@Remote("javax.swing.JList")
+interface BloodGeneratorList {
+    fun locationToIndex(point: java.awt.Point): Int
+
+    fun setSelectedIndex(index: Int)
+
+    fun ensureIndexIsVisible(index: Int)
+}
+
+@Remote("javax.swing.JComboBox")
+interface BloodTemplateCombo {
+    fun setSelectedIndex(index: Int)
 }

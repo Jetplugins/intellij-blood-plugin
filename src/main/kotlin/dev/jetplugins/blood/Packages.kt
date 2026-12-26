@@ -20,6 +20,9 @@ fun VirtualFile.manifest() =
 
 /** Manifest paths are relative to the manifest itself, even when the IDE root is higher. */
 abstract class ManifestString(node: ASTNode) : ASTWrapperPsiElement(node) {
+    override fun getReferences(): Array<PsiReference> =
+        reference?.let { arrayOf(it) } ?: interpolations().toTypedArray()
+
     override fun getReference(): PsiReference? {
         val source = containingFile
         if (source.name !in listOf("package.blood", "workspace.blood") || textLength < 3)
@@ -29,12 +32,14 @@ abstract class ManifestString(node: ASTNode) : ASTWrapperPsiElement(node) {
         if (key !in listOf("path", "entry") && arrayKey !in listOf("members", "include", "exclude"))
             return null
         val path = text.removeSurrounding("\"")
-        if (path.contains('*')) return null
+        if (path.contains('*')) return ManifestGlob(this, path, arrayKey == "members")
         return object : PsiReferenceBase<ManifestString>(this, TextRange(1, textLength - 1), true) {
             override fun resolve(): PsiElement? {
                 if (key == "entry")
                     return ScopeResolver.globals(project).singleOrNull {
                         it.kind == "fn" &&
+                            it.containingFile.virtualFile.manifest() ==
+                                source.virtualFile.manifest() &&
                             it.containingFile.ns(it.textOffset) + "." + it.name == path
                     }
                 val file = source.virtualFile?.parent?.findFileByRelativePath(path) ?: return null
@@ -79,7 +84,7 @@ private class NewPackage(project: Project, private val directory: VirtualFile) :
         row("Name:") {
             textField().bindText(::name).columns(32).focused().validationOnApply {
                 when {
-                    !it.text.matches(Regex("[a-z][a-z0-9_]*")) ->
+                    !valid(it.text) || !it.text.matches(Regex("[a-z][a-z0-9_]*")) ->
                         error("Use lowercase letters, digits and underscores")
                     directory.findChild(it.text) != null ->
                         error("A file or directory already uses this name")

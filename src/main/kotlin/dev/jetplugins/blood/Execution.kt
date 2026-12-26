@@ -125,6 +125,10 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                 "env" to env,
             )
             .apply {
+                if (project.tools().summaries) {
+                    val script = SummaryScript.path.replace("\\", "/").replace("\"", "\\\"")
+                    put("initCommands", listOf("command script import \"$script\""))
+                }
                 val directory = File(workingDirectory.orEmpty())
                 if (directory.absolutePath != directory.canonicalPath) {
                     // The compiler records real paths in DWARF. Editors may use a symlinked root.
@@ -339,4 +343,16 @@ class BloodRunner : com.intellij.execution.runners.GenericProgramRunner<RunnerSe
 
     override fun canRun(executorId: String, profile: RunProfile) =
         executorId == DefaultRunExecutor.EXECUTOR_ID && profile is BloodRun
+}
+
+/** Load only the bundled script, never Python from a project directory. */
+private object SummaryScript {
+    val path by lazy {
+        val script = java.nio.file.Files.createTempFile("blood_values_", ".py")
+        script.toFile().deleteOnExit()
+        requireNotNull(javaClass.getResourceAsStream("/blood_lldb.py")).use {
+            java.nio.file.Files.write(script, it.readBytes())
+        }
+        script.toAbsolutePath().toString()
+    }
 }

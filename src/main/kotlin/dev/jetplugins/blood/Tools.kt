@@ -47,6 +47,7 @@ class Settings : PersistentStateComponent<Settings> {
     var lint = false
     var serverArgs = ""
     var adapter = ""
+    var summaries = true
     var external = false
     var formatter = ""
     var formatArgs = ""
@@ -228,6 +229,7 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
             row { checkBox("Run blood lint on saved files").bindSelected(s::lint) }
         }
         group("Debugging") {
+            row { checkBox("Show Blood 0.0.23 values in LLDB").bindSelected(s::summaries) }
             row("LLDB DAP executable:") {
                 textFieldWithBrowseButton(project = project).bindText(s::adapter).align(AlignX.FILL)
             }

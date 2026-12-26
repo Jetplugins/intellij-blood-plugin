@@ -12,9 +12,21 @@ A Kotlin plugin for developing [Blood](https://blood-lang.org/) packages in Inte
 4. For debugging, install LLDB DAP. On macOS the default is `xcrun lldb-dap`. Set a breakpoint on line 8 and debug the Blood run configuration.
 5. Use **New → Blood Package** in the Project view to create a package or workspace. Use **Run → Edit Configurations → Blood** for additional commands including check, build, test, bench, lint, pkg and toolchain.
 
-Use **Reformat Code** for native spacing and indentation. The settings page also accepts a formatter that reads source on stdin and returns formatted code on stdout.
+Use **File → New → Project → Blood** to start an executable, a library or an empty workspace without downloading a compiler. The generator checks for existing files before writing a starter.
 
-[Editor](docs/screenshots/editor.png) · [Settings](docs/screenshots/settings.png) · [Compact settings](docs/screenshots/long-path.png) · [Test runner](docs/screenshots/tests.png) · [Debugger](docs/screenshots/debug.png)
+## Edit and navigate
+
+- **Navigate → Call Hierarchy** shows callers and callees. **Type Hierarchy** and **Go to Implementation** follow explicit trait implementations.
+- **Parameter Info** shows the active argument. Jump to a standard library function to open its installed signature. Workspace member globs can resolve to several packages.
+- **Refactor → Change Signature** opens a parameter table. Reorder or rename parameters, remove unused ones, or add a parameter with a literal for existing callers. Use the file selector in the diff to review each change. Apply the proposal in one undoable operation.
+- **Refactor → Move Blood Declaration** moves a free declaration, including documentation and attributes, into an existing file in its namespace. **Extract Blood Trait** generates a trait and forwarding implementation for eligible companion methods.
+- **Extract Function** also handles consecutive typed numeric bindings that produce a single result. **Introduce Parameter** and **Inline Function** can update callers in sibling files.
+
+![Review changes to a Blood signature](docs/screenshots/preview.png)
+
+Use **Settings → Editor → Code Style → Blood** to customize indentation, operator spacing and blank lines. Use **Reformat Code** for native spacing and indentation. The settings page also accepts a formatter that reads source on stdin and returns formatted code on stdout.
+
+[New project](docs/screenshots/project.png) · [Workspace](docs/screenshots/workspace.png) · [Change Signature](docs/screenshots/signature.png) · [Editor](docs/screenshots/editor.png) · [Settings](docs/screenshots/settings.png) · [Compact settings](docs/screenshots/long-path.png) · [Test runner](docs/screenshots/tests.png) · [Debugger](docs/screenshots/debug.png)
 
 ## Verification and distribution
 

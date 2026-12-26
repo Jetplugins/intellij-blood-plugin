@@ -35,6 +35,9 @@ jobs:
       - name: Check protected plugin and test IntelliJ 2025.2
         run: ./gradlew check verifyPluginStructure
       - run: python scripts/test_lsp.py
+      - name: Verify LLDB summaries and stepping
+        if: runner.os == 'macOS'
+        run: python scripts/test_lldb.py
       - name: Exercise official Blood tools
         working-directory: samples/hello
         shell: bash

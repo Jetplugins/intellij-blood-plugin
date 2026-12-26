@@ -27,6 +27,14 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
         get() =
             when {
                 node.elementType == T.BINDING -> parent.firstChild.text
+                parent.node.elementType == T.CLOSURE_ARGS && name != "_" -> "closure parameter"
+                parent.node.elementType == T.GENERIC_PARAMS &&
+                    parent.parent.node.elementType in setOf(T.FUNCTION, T.DECLARATION) &&
+                    prevCode()?.text in setOf("<", ",") -> "type parameter"
+                parent.node.elementType == T.ARGUMENTS &&
+                    name != "_" &&
+                    parent.prevCode()?.prevCode()?.text == "." &&
+                    parent.prevCode()?.prevCode()?.prevCode()?.text == "is" -> "pattern"
                 parent.node.elementType == T.ARGUMENTS &&
                     parent.parent.node.elementType == T.FUNCTION &&
                     nextCode()?.text == ":" -> "parameter"
@@ -37,7 +45,9 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
             }
 
     val isLocal
-        get() = kind in setOf("let", "for", "parameter")
+        get() =
+            kind in
+                setOf("let", "for", "parameter", "closure parameter", "type parameter", "pattern")
 
     override fun getName() = text
 
@@ -56,14 +66,15 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
         if (kind != null) null
         else
             object : PsiReferenceBase<NameNode>(this, TextRange(0, textLength)) {
-                override fun resolve() = ScopeResolver.resolve(element)
+                override fun resolve(): PsiElement? =
+                    ScopeResolver.resolve(element) ?: element.librarySymbol()
 
                 override fun handleElementRename(newElementName: String) =
                     element.setName(newElementName)
             }
 
     override fun delete() {
-        if (kind == "let") {
+        if (kind == "let" || kind == "fn" || kind in typeKinds || kind == "const") {
             val range =
                 deletableRange(this)
                     ?: throw com.intellij.util.IncorrectOperationException(
@@ -112,6 +123,12 @@ fun NameNode.signature() =
 fun NameNode.privateItem() = parent.prevCode()?.text == "priv"
 
 fun NameNode.scope(): PsiElement? {
+    if (kind == "pattern") return parent.nextCode()?.takeIf { it.node.elementType == T.BLOCK }
+    if (kind == "type parameter")
+        return parent.parent.children
+            .filterIsInstance<NameNode>()
+            .firstOrNull { it.kind != null }
+            ?.body()
     if (kind == "parameter") {
         var next = parent.parent.nextCode()
         while (
@@ -156,13 +173,18 @@ object ScopeResolver {
                 .filter { n ->
                     n.kind != null &&
                         (!n.isLocal || n.textOffset < place.textOffset) &&
-                        (n.scope()?.let { PsiTreeUtil.isAncestor(it, place, false) } ?: !n.isLocal)
+                        n.visibleFrom(place)
                 }
                 .sortedByDescending { it.textOffset }
         return local +
             globals(place.project).filter {
                 it.containingFile != file.originalFile &&
-                    (!it.privateItem() || it.containingFile.ns(it.textOffset) == ns)
+                    (!it.privateItem() ||
+                        (it.containingFile.ns(it.textOffset) == ns &&
+                            it.containingFile.virtualFile?.manifest() ==
+                                file.originalFile.virtualFile?.manifest() &&
+                            (it.kind != "fn" ||
+                                it.parent.children.filterIsInstance<NameNode>().size == 1)))
             }
     }
 
@@ -177,20 +199,13 @@ object ScopeResolver {
                     return it
                 }
             return matches.singleOrNull {
-                it.containingFile.ns(it.textOffset) == file.ns(n.textOffset) ||
-                    it.kind == "namespace"
+                it.kind == "namespace" ||
+                    it.containingFile.ns(it.textOffset) == file.ns(n.textOffset) &&
+                        (it.kind != "fn" ||
+                            it.parent.children.filterIsInstance<NameNode>().size == 1)
             }
         }
-        val receiver =
-            visible(n).firstOrNull { it.name == prefix && it.kind in listOf("parameter", "let") }
-        val type =
-            receiver?.let {
-                (if (it.kind == "let") it.parent else it)
-                    .nextCode()
-                    ?.takeIf { it.text == ":" }
-                    ?.nextCode()
-                    ?.text
-            } ?: prefix
+        val type = receiverType(visible(n), prefix)
         run {
             val struct = visible(n).singleOrNull { it.kind == "struct" && it.name == type }
             struct
@@ -204,7 +219,9 @@ object ScopeResolver {
                 }
         }
         return matches.singleOrNull {
-            it.containingFile.ns(it.textOffset) == prefix || it.parent.text.startsWith("fn $type.")
+            (it.containingFile.ns(it.textOffset) == prefix &&
+                (!it.privateItem() || it.containingFile == file.originalFile)) ||
+                it.parent.text.startsWith("fn $type.")
         }
     }
 }
@@ -247,4 +264,49 @@ open class Symbols : ChooseByNameContributor {
 
 class Classes : Symbols() {
     override fun accept(n: NameNode) = n.kind in typeKinds
+}
+
+fun receiverType(visible: List<NameNode>, path: String): String {
+    val receiver =
+        visible.firstOrNull { it.isLocal && it.name == path.substringBefore('.') } ?: return path
+    val marker = (if (receiver.kind == "let") receiver.parent else receiver).nextCode()
+    val value = marker?.nextCode() ?: return path
+    var type =
+        when {
+            marker.text == ":" -> value.text
+            marker.text != "=" -> return path
+            value.node.elementType == T.PATH_LITERAL -> "str"
+            value.nextCode()?.node?.elementType == T.ARGUMENTS ->
+                visible
+                    .singleOrNull { it.kind == "fn" && it.name == value.text }
+                    ?.parent
+                    ?.nextCode()
+                    ?.takeIf { it.text == "->" }
+                    ?.nextCode()
+                    ?.text ?: return path
+            else -> value.text
+        }
+    for (part in path.split('.').drop(1)) {
+        val struct = visible.singleOrNull { it.kind == "struct" && it.name == type } ?: return path
+        type =
+            struct
+                .body()
+                ?.children
+                ?.filterIsInstance<NameNode>()
+                ?.firstOrNull { it.kind == "field" && it.name == part }
+                ?.nextCode()
+                ?.nextCode()
+                ?.text ?: return path
+    }
+    return type
+}
+
+private fun NameNode.visibleFrom(place: PsiElement): Boolean {
+    if (kind == "type parameter") {
+        val decl = parent.parent
+        if (PsiTreeUtil.isAncestor(decl, place, false)) return true
+        val body = scope() ?: return false
+        return place.textOffset in decl.textOffset until body.textRange.endOffset
+    }
+    return scope()?.let { PsiTreeUtil.isAncestor(it, place, false) } ?: !isLocal
 }

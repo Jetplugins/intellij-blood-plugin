@@ -10,15 +10,19 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /** Typecheck a proposed edit without saving over any of the user's documents. */
-fun checkProposal(file: PsiFile, proposed: String): Boolean {
+fun checkProposal(proposals: Map<PsiFile, String>): Boolean {
+    val file = proposals.keys.first()
     val project = file.project
     val compiler = project.tools().binary()
     if (compiler.isEmpty()) return true
     require(TrustedProjects.isProjectTrusted(project)) {
         "Trust this project before checking edits with Blood"
     }
-    val actual = file.virtualFile?.toNioPath() ?: return false
+    val edits = proposals.mapKeys { it.key.virtualFile.toNioPath() }
     val pkg = file.virtualFile.manifest()?.parent?.toNioPath() ?: return true
+    require(proposals.keys.all { it.virtualFile.manifest()?.parent?.toNioPath() == pkg }) {
+        "Changes must belong to one Blood package"
+    }
     val root =
         generateSequence(pkg) { it.parent }
             .firstOrNull { Files.isRegularFile(it.resolve("workspace.blood")) } ?: pkg
@@ -54,11 +58,19 @@ fun checkProposal(file: PsiFile, proposed: String): Boolean {
                                 ) {
                                     val dest = temp.resolve(root.relativize(path))
                                     Files.createDirectories(dest.parent)
-                                    val contents = if (path == actual) proposed else changed[path]
+                                    val contents = edits[path] ?: changed[path]
                                     if (contents == null) Files.copy(path, dest)
                                     else Files.writeString(dest, contents)
                                 }
                             }
+                        }
+                        require(
+                            edits.keys.all {
+                                it.startsWith(root) &&
+                                    Files.isRegularFile(temp.resolve(root.relativize(it)))
+                            }
+                        ) {
+                            "Cannot validate files outside this package"
                         }
                         val cmd =
                             project

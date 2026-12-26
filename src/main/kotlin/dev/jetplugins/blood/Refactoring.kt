@@ -1,10 +1,7 @@
 package dev.jetplugins.blood
 
-import com.intellij.diff.*
-import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.lang.refactoring.*
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.*
@@ -13,8 +10,6 @@ import com.intellij.psi.*
 import com.intellij.refactoring.RefactoringActionHandler
 import com.intellij.refactoring.changeSignature.ChangeSignatureHandler
 import dev.jetplugins.blood.generated.BloodTypes as T
-import java.awt.Dimension
-import javax.swing.JComponent
 
 class BloodNames : NamesValidator {
     override fun isKeyword(name: String, project: Project?) = name in keywords
@@ -22,10 +17,10 @@ class BloodNames : NamesValidator {
     override fun isIdentifier(name: String, project: Project?) = valid(name)
 }
 
-private fun valid(name: String) =
+internal fun valid(name: String) =
     name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) && name !in keywords && name != "_"
 
-private fun PsiElement.target(): NameNode? {
+internal fun PsiElement.target(): NameNode? {
     val n =
         generateSequence(this) { it.parent }.filterIsInstance<NameNode>().firstOrNull()
             ?: return null
@@ -45,63 +40,10 @@ fun applyEdits(source: String, edits: List<Edit>): String {
     return result.toString()
 }
 
-private class Preview(project: Project, titleText: String, old: String, new: String) :
-    DialogWrapper(project) {
-    private val viewer = DiffManager.getInstance().createRequestPanel(project, disposable, null)
+private fun preview(file: PsiFile, title: String, edits: List<Edit>) =
+    review(title, mapOf(file to edits))
 
-    init {
-        title = titleText
-        setOKButtonText("Refactor")
-        val contents = DiffContentFactory.getInstance()
-        viewer.setRequest(
-            SimpleDiffRequest(
-                titleText,
-                contents.create(project, old, BloodFileType),
-                contents.create(project, new, BloodFileType),
-                "Current",
-                "Proposed",
-            )
-        )
-        init()
-    }
-
-    override fun createCenterPanel(): JComponent =
-        viewer.component.apply { preferredSize = Dimension(860, 520) }
-}
-
-private fun preview(file: PsiFile, title: String, edits: List<Edit>) {
-    val project = file.project
-    val doc = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
-    val stamp = doc.modificationStamp
-    val source = doc.text
-    val result = applyEdits(source, edits)
-    if (result == source || !Preview(project, title, source, result).showAndGet()) return
-    if (!checkProposal(file, result)) return
-    if (
-        !com.intellij.openapi.fileEditor.FileDocumentManager.getInstance()
-            .requestWriting(doc, project)
-    )
-        return
-    WriteCommandAction.runWriteCommandAction(
-        project,
-        title,
-        null,
-        Runnable {
-            require(stamp == doc.modificationStamp) {
-                "Source changed while reviewing edits. Try again."
-            }
-            for (edit in edits.sortedByDescending { it.range.startOffset }) doc.replaceString(
-                edit.range.startOffset,
-                edit.range.endOffset,
-                edit.replacement,
-            )
-            PsiDocumentManager.getInstance(project).commitDocument(doc)
-        },
-        file,
-    )
-}
-
-private fun guarded(project: Project, block: () -> Unit) {
+internal fun guarded(project: Project, block: () -> Unit) {
     try {
         block()
     } catch (e: IllegalArgumentException) {
@@ -119,11 +61,14 @@ private fun infer(value: String): String =
         else -> "u64"
     }
 
+private val numbers = setOf("u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64")
+
 object Transform {
     private fun calls(fn: NameNode): List<NameNode> {
         require(
             fn.kind == "fn" &&
                 fn.privateItem() &&
+                fn.parent.children.none { it.node.elementType == T.GENERIC_PARAMS } &&
                 fn.parent.lastChild.node.elementType == T.ARGUMENTS &&
                 fn.parent.children.filterIsInstance<NameNode>().size == 1
         ) {
@@ -132,27 +77,35 @@ object Transform {
         require(!com.intellij.openapi.project.DumbService.isDumb(fn.project)) {
             "Wait for indexing to finish"
         }
-        val files = ScopeResolver.globals(fn.project).map { it.containingFile }.distinct()
-        require(files.none { it != fn.containingFile && it.text.contains(fn.name) }) {
-            "Other files may use this function"
-        }
-        val refs = fn.containingFile.names().filter { it != fn && it.name == fn.name }
-        require(
-            refs.all {
-                it.prevCode()?.text != "." &&
-                    it.reference?.resolve() == fn &&
-                    it.nextCode()?.node?.elementType == T.ARGUMENTS
+        val files = fn.containingFile.packageFiles()
+        val refs = mutableListOf<NameNode>()
+        for (other in files) {
+            if (!other.text.contains(fn.name)) continue
+            require(
+                !Regex("""\$\{[^}]*\b""" + Regex.escape(fn.name) + """\b""")
+                    .containsMatchIn(other.text)
+            ) {
+                "Check interpolated calls before inlining"
             }
-        ) {
-            "Only direct calls in this file can be migrated"
-        }
-        require(!fn.containingFile.text.contains("$" + "{")) {
-            "Check string interpolation before transforming calls"
+            for (use in other.names().filter { it.name == fn.name && it.kind == null }) {
+                val target = use.reference?.resolve()
+                require(target != null) { "Check unresolved references before inlining" }
+                if (target != fn) continue
+                require(
+                    use.prevCode()?.text != "." && use.nextCode()?.node?.elementType == T.ARGUMENTS
+                ) {
+                    "Only unqualified direct calls can be inlined"
+                }
+                refs += use
+            }
         }
         return refs
     }
 
-    fun introduceParameter(file: PsiFile, range: TextRange, name: String): List<Edit> {
+    fun introduceParameter(file: PsiFile, range: TextRange, name: String) =
+        parameterChanges(file, range, name).getValue(file)
+
+    fun parameterChanges(file: PsiFile, range: TextRange, name: String): Map<PsiFile, List<Edit>> {
         val value = range.substring(file.text)
         require(
             literal.matches(value) &&
@@ -164,36 +117,23 @@ object Transform {
         require(valid(name) && file.names().none { it.name == name }) {
             "Choose a unique parameter name"
         }
-        val fn = file.names().lastOrNull { it.kind == "fn" && it.textOffset < range.startOffset }
-        require(fn != null && fn.parent.textRange.endOffset < range.startOffset) {
-            "Select a literal in a function body"
-        }
-        val group =
-            generateSequence(fn.parent.nextCode()) { it.nextCode() }
-                .takeWhile { it.node.elementType != T.FUNCTION }
-                .firstOrNull { it.node.elementType == T.BLOCK }
-        require(group != null && group.textRange.contains(range)) {
-            "Select a literal in a function without effect clauses"
-        }
-        fun append(args: PsiElement, addition: String): Edit {
-            require(args.text.endsWith(")") && !args.text.contains("//")) {
-                "Use a complete argument list without comments"
-            }
-            val before = args.text.dropLast(1).trimEnd()
-            val delimiter =
-                when {
-                    before.endsWith("(") -> ""
-                    before.endsWith(",") -> " "
-                    else -> ", "
+        val fn =
+            requireNotNull(
+                file.names().lastOrNull {
+                    it.kind == "fn" && it.body()?.textRange?.contains(range) == true
                 }
-            val end = args.textRange.endOffset - 1
-            return Edit(TextRange(end, end), delimiter + addition)
-        }
-        return listOf(append(fn.parent.lastChild, name + ": " + infer(value)), Edit(range, name)) +
-            calls(fn).map { append(it.nextCode()!!, value) }
+            ) {
+                "Select a literal in a function body"
+            }
+        val rows = Migration.parameters(fn) + Parameter(null, name, infer(value), value)
+        val changes = Migration.signature(fn, rows).toMutableMap()
+        changes[file] = changes.getValue(file) + Edit(range, name)
+        return changes
     }
 
-    fun inlineFunction(fn: NameNode): List<Edit> {
+    fun inlineFunction(fn: NameNode) = inlineChanges(fn).getValue(fn.containingFile)
+
+    fun inlineChanges(fn: NameNode): Map<PsiFile, List<Edit>> {
         val refs = calls(fn)
         require(refs.isNotEmpty()) { "No direct calls were found" }
         val parameters =
@@ -203,20 +143,22 @@ object Transform {
                 .split(',')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-        require(parameters.all { it.matches(Regex("""\w+\s*:\s*u64""")) }) {
-            "Only plain u64 parameters can be inlined"
-        }
         val names = parameters.map { it.substringBefore(':').trim() }
         val arrow = fn.parent.nextCode()
         val type = arrow?.nextCode()
         val block = type?.nextCode()
         require(
             arrow?.text == "->" &&
-                type?.text == "u64" &&
+                type != null &&
+                type.text in numbers &&
+                parameters.all {
+                    it.substringAfter(':', "").trim() == type.text &&
+                        valid(it.substringBefore(':').trim())
+                } &&
                 block != null &&
                 block.node.elementType == T.BLOCK
         ) {
-            "Expected a single u64 expression without effects"
+            "Use matching numeric parameter and result types without effects"
         }
         val expression = block.text.drop(1).dropLast(1).trim()
         require(
@@ -236,23 +178,26 @@ object Transform {
         ) {
             "Cannot capture external bindings"
         }
-        return listOf(Edit(TextRange(start, block.textRange.endOffset), "")) +
-            refs.map { ref ->
-                val args = ref.nextCode()!!
-                val values =
-                    args.text
-                        .drop(1)
-                        .dropLast(1)
-                        .split(',')
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                require(values.size == names.size && values.all { it.matches(Regex("""\w+""")) }) {
-                    "Arguments must be identifiers or integer literals"
-                }
-                val map = names.zip(values).toMap()
-                val body = words.replace(expression) { map[it.value] ?: it.value }
-                Edit(TextRange(ref.textOffset, args.textRange.endOffset), "(" + body + ")")
+        val changes = linkedMapOf(file to mutableListOf(Edit(Structure.range(fn), "")))
+        for (ref in refs) {
+            val args = ref.nextCode()!!
+            val values =
+                args.text
+                    .drop(1)
+                    .dropLast(1)
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            require(values.size == names.size && values.all { it.matches(Regex("""\w+""")) }) {
+                "Arguments must be identifiers or integer literals"
             }
+            val map = names.zip(values).toMap()
+            val body = words.replace(expression) { map[it.value] ?: it.value }
+            changes
+                .getOrPut(ref.containingFile) { mutableListOf() }
+                .add(Edit(TextRange(ref.textOffset, args.textRange.endOffset), "(" + body + ")"))
+        }
+        return changes
     }
 
     fun extract(
@@ -262,6 +207,8 @@ object Transform {
         function: Boolean,
         constant: Boolean,
     ): List<Edit> {
+        if (function && range.substring(file.text).trim().contains('\n'))
+            return StatementExtraction.extract(file, range, name)
         val text = file.text
         require(valid(name) && file.names().none { it.text == name }) {
             "Choose a unique Blood identifier"
@@ -312,14 +259,23 @@ object Transform {
             }
             for (use in file.names().filter { range.contains(it.textRange) }) {
                 val decl = use.target()
-                val type = decl?.nextCode()?.nextCode()?.text
-                require(decl?.kind == "parameter" && type == "u64") {
-                    "Only u64 parameter captures are supported"
+                val marker = (if (decl?.kind == "let") decl.parent else decl)?.nextCode()
+                val type = marker?.nextCode()?.text
+                require(
+                    decl?.kind in listOf("let", "parameter") &&
+                        marker?.text == ":" &&
+                        type in numbers
+                ) {
+                    "Give captured parameters and locals explicit numeric types"
                 }
-                params[use.name] = "u64"
+                params[use.name] = requireNotNull(type)
             }
         }
-        val type = if (literal.matches(value)) infer(value) else "u64"
+        require(params.values.distinct().size <= 1) {
+            "Choose an expression with matching numeric types"
+        }
+        val type =
+            if (literal.matches(value)) infer(value) else params.values.firstOrNull() ?: "u64"
         val declaration =
             if (function)
                 "priv fn $name(" +
@@ -362,43 +318,10 @@ object Transform {
     }
 
     fun signature(decl: NameNode, order: List<String>): List<Edit> {
-        require(
-            decl.kind == "fn" &&
-                decl.privateItem() &&
-                decl.parent.children.filterIsInstance<NameNode>().size == 1
-        ) {
-            "Select a private function without a receiver"
-        }
-        val args = decl.parent.lastChild
-        require(args.node.elementType == T.ARGUMENTS) { "Generic signatures are unsupported" }
-        val current = args.text.drop(1).dropLast(1).split(',').map { it.trim() }
-        require(current.all { it.matches(Regex("""\w+\s*:\s*\w+""")) }) {
-            "Use plain typed parameters"
-        }
-        val names = current.map { it.substringBefore(':').trim() }
-        require(order.size == names.size && names.toSet() == order.toSet()) {
-            "Enter each parameter name exactly once"
-        }
-        val positions = order.map { names.indexOf(it) }
-        fun reorder(group: PsiElement, values: List<String>) =
-            Edit(group.textRange, positions.joinToString(", ", "(", ")") { values[it] })
-        val refs = calls(decl)
-        return listOf(reorder(args, current)) +
-            refs.map { ref ->
-                val call = ref.nextCode()
-                require(
-                    ref.reference?.resolve() == decl &&
-                        call != null &&
-                        call.node.elementType == T.ARGUMENTS
-                ) {
-                    "Only direct calls can be changed"
-                }
-                val values = call.text.drop(1).dropLast(1).split(',').map { it.trim() }
-                require(values.size == names.size && values.all { it.matches(Regex("""\w+""")) }) {
-                    "Only simple arguments can be reordered without changing evaluation order"
-                }
-                reorder(call, values)
-            }
+        val parameters = Migration.parameters(decl).associateBy { it.name }
+        val changes = Migration.signature(decl, order.map { requireNotNull(parameters[it]) })
+        require(parameters.keys == order.toSet() && changes.keys.all { it == decl.containingFile })
+        return changes[decl.containingFile].orEmpty()
     }
 }
 
@@ -424,12 +347,12 @@ class Extraction(private val operation: String) : RefactoringActionHandler {
             require(selection.hasSelection()) { "Select an expression to extract" }
             val range = TextRange(selection.selectionStart, selection.selectionEnd)
             val name = Messages.showInputDialog(project, "Name", operation, null) ?: return@guarded
-            preview(
-                file,
-                operation,
-                if (operation == "Introduce Parameter")
-                    Transform.introduceParameter(file, range, name)
-                else
+            if (operation == "Introduce Parameter")
+                review(operation, Transform.parameterChanges(file, range, name))
+            else
+                preview(
+                    file,
+                    operation,
                     Transform.extract(
                         file,
                         range,
@@ -437,7 +360,7 @@ class Extraction(private val operation: String) : RefactoringActionHandler {
                         operation == "Extract Function",
                         operation == "Introduce Constant",
                     ),
-            )
+                )
         }
 
     override fun invoke(
@@ -469,25 +392,9 @@ class Signature : ChangeSignatureHandler {
         guarded(project) {
             val fn = elements.singleOrNull()?.target()
             require(fn != null) { targetNotFoundMessage }
-            val names =
-                fn.parent.lastChild.children
-                    .filterIsInstance<NameNode>()
-                    .filter { it.kind == "parameter" }
-                    .joinToString { it.name }
-            val order =
-                Messages.showInputDialog(
-                    project,
-                    "Parameter order",
-                    "Change Signature",
-                    null,
-                    names,
-                    null,
-                ) ?: return@guarded
-            preview(
-                fn.containingFile,
-                "Change Signature",
-                Transform.signature(fn, order.split(',').map { it.trim() }),
-            )
+            val dialog = SignatureEditor(fn)
+            if (dialog.showAndGet())
+                review("Change Signature", Migration.signature(fn, dialog.parameters()))
         }
 }
 
@@ -500,14 +407,13 @@ class Inline : InlineActionHandler() {
     override fun inlineElement(project: Project, editor: Editor?, element: PsiElement) =
         guarded(project) {
             val n = element.target() ?: return@guarded
-            if (n.kind == "fn")
-                preview(n.containingFile, "Inline Function", Transform.inlineFunction(n))
+            if (n.kind == "fn") review("Inline Function", Transform.inlineChanges(n))
             else preview(n.containingFile, "Inline Variable", Transform.inline(n))
         }
 }
 
 fun deletableRange(decl: NameNode): TextRange? {
-    if (decl.kind != "let") return null
+    if (decl.kind != "let") return Structure.canDelete(decl)
     val text = decl.containingFile.text
     val start = text.lastIndexOf('\n', decl.textOffset - 1) + 1
     val line = text.substring(start).substringBefore('\n')

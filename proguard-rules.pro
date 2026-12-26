@@ -26,3 +26,5 @@
 -dontnote
 -keep class dev.jetplugins.blood.DeclarationInspection { *; }
 -keep class dev.jetplugins.blood.SimplifyInspection { *; }
+-keep class dev.jetplugins.blood.ManifestInspection { *; }
+-keep class dev.jetplugins.blood.UnusedBindingInspection { *; }

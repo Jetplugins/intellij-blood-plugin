@@ -32,7 +32,10 @@ class BloodHighlighting : SyntaxHighlighterBase() {
                 T.RS -> C.BRACKETS
                 T.LP,
                 T.RP -> C.PARENTHESES
-                T.OPERATOR -> C.OPERATION_SIGN
+                T.OPERATOR,
+                T.LT,
+                T.GT,
+                T.FAT_ARROW -> C.OPERATION_SIGN
                 T.COMMA -> C.COMMA
                 T.DOT -> C.DOT
                 TokenType.BAD_CHARACTER ->
@@ -51,17 +54,28 @@ class HighlightFactory : SyntaxHighlighterFactory() {
 
 class Semantic : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+        if (element is ManifestString && element.textContains('$')) {
+            for (ref in element.interpolations()) {
+                if (ref.resolve() != null)
+                    holder
+                        .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                        .range(ref.rangeInElement.shiftRight(element.textOffset))
+                        .textAttributes(C.LOCAL_VARIABLE)
+                        .create()
+            }
+        }
         if (element !is NameNode) return
         val kind = element.kind ?: (element.reference?.resolve() as? NameNode)?.kind
         val color =
             when {
                 element.parent.node.elementType == T.ATTRIBUTE -> C.METADATA
+                kind == "type parameter" -> C.CLASS_NAME
                 kind in typeKinds || element.text in primitives -> C.CLASS_NAME
                 kind == "fn" && element.kind != null -> C.FUNCTION_DECLARATION
                 kind == "fn" || element.nextCode()?.node?.elementType == T.ARGUMENTS ->
                     C.FUNCTION_CALL
                 kind == "namespace" -> C.STATIC_FIELD
-                kind == "parameter" -> C.PARAMETER
+                kind in listOf("parameter", "closure parameter", "pattern") -> C.PARAMETER
                 kind == "const" -> C.CONSTANT
                 kind == "field" || element.prevCode()?.text == "." -> C.INSTANCE_FIELD
                 kind != null -> C.LOCAL_VARIABLE
@@ -89,7 +103,14 @@ class Completion : CompletionContributor() {
                             LookupElementBuilder.create(s).bold()
                         )
                     val path = qualifier(place)
-                    val members = place.project.libraryMembers(path)
+                    val visible = ScopeResolver.visible(place)
+                    val type = receiverType(visible, path)
+                    val members =
+                        place.project.libraryMembers(path).ifEmpty {
+                            if (type != path || type in primitives)
+                                place.project.libraryMembers(standardOwner(type))
+                            else emptyList()
+                        }
                     for (entry in members) {
                         result.addElement(
                             LookupElementBuilder.create(entry.name)
@@ -98,16 +119,6 @@ class Completion : CompletionContributor() {
                         )
                     }
                     if (member && members.isNotEmpty()) return
-                    val visible = ScopeResolver.visible(place)
-                    val receiver = visible.firstOrNull { it.name == path }
-                    val type =
-                        receiver?.let {
-                            (if (it.kind == "let") it.parent else it)
-                                .nextCode()
-                                ?.takeIf { it.text == ":" }
-                                ?.nextCode()
-                                ?.text
-                        } ?: path
                     val fields =
                         if (member)
                             visible
@@ -149,6 +160,20 @@ class Completion : CompletionContributor() {
 
 class Documentation : AbstractDocumentationProvider() {
     override fun generateDoc(element: PsiElement, originalElement: PsiElement?): String? {
+        val symbol =
+            when (element) {
+                is LibrarySymbol -> element
+                is NameNode -> element.librarySymbol()
+                else -> null
+            }
+        if (symbol != null)
+            return "<pre>" +
+                com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(
+                    symbol.entry.signature
+                ) +
+                "</pre><p>Blood · " +
+                symbol.entry.source?.name +
+                "</p>"
         val n = element as? NameNode ?: return null
         val docs =
             n.containingFile.text

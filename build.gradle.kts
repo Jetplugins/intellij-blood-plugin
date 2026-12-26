@@ -17,7 +17,7 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         // IntelliJ 2025.2 reads coroutine debug metadata version 1.
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
         jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
     }
 }

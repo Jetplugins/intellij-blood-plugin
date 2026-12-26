@@ -14,13 +14,16 @@ class NativeFormatter : FormattingModelBuilder {
     override fun createModel(context: FormattingContext) =
         FormattingModelProvider.createFormattingModelForPsiFile(
             context.containingFile,
-            BloodBlock(context.node, null),
+            BloodBlock(context.node, null, context.codeStyleSettings.getCommonSettings(Blood)),
             context.codeStyleSettings,
         )
 }
 
-private class BloodBlock(node: ASTNode, private val indentation: Indent?) :
-    AbstractBlock(node, null, null) {
+private class BloodBlock(
+    node: ASTNode,
+    private val indentation: Indent?,
+    private val style: com.intellij.psi.codeStyle.CommonCodeStyleSettings,
+) : AbstractBlock(node, null, null) {
     override fun buildChildren(): List<Block> {
         val nested = myNode.elementType in setOf(T.BLOCK, T.ARGUMENTS, T.ARRAY)
         return generateSequence(myNode.firstChildNode) { it.treeNext }
@@ -35,6 +38,7 @@ private class BloodBlock(node: ASTNode, private val indentation: Indent?) :
                     )
                         Indent.getNormalIndent()
                     else Indent.getNoneIndent(),
+                    style,
                 )
             }
             .toList()
@@ -50,11 +54,30 @@ private class BloodBlock(node: ASTNode, private val indentation: Indent?) :
     override fun getSpacing(child1: Block?, child2: Block): Spacing? {
         val a = (child1 as? BloodBlock)?.node ?: return null
         val b = (child2 as BloodBlock).node
+        if (
+            b.elementType == T.GENERIC_PARAMS ||
+                a.elementType == T.GENERIC_PARAMS && b.elementType == T.ARGUMENTS
+        )
+            return Spacing.createSpacing(0, 0, 0, false, 0)
         val l = a.text
         val r = b.text
+        fun space(option: Boolean) = if (option) 1 else 0
         val spaces =
             when {
-                a.elementType == Types.comment -> return Spacing.createSpacing(0, 0, 1, true, 2)
+                a.elementType == Types.comment ->
+                    return Spacing.createSpacing(0, 0, 1, true, style.KEEP_BLANK_LINES_IN_CODE)
+                l == "," && r !in listOf(")", "]", "}") -> space(style.SPACE_AFTER_COMMA)
+                l in listOf("=", "+=", "-=", "*=", "/=") ||
+                    r in listOf("=", "+=", "-=", "*=", "/=") ->
+                    space(style.SPACE_AROUND_ASSIGNMENT_OPERATORS)
+                r == "-" && a.elementType in setOf(T.USAGE, T.NUMBER, T.ARGUMENTS) ->
+                    space(style.SPACE_AROUND_ADDITIVE_OPERATORS)
+                l == "-" &&
+                    a.psi.prevCode()?.node?.elementType in setOf(T.USAGE, T.NUMBER, T.ARGUMENTS) ->
+                    space(style.SPACE_AROUND_ADDITIVE_OPERATORS)
+                l == "+" || r == "+" -> space(style.SPACE_AROUND_ADDITIVE_OPERATORS)
+                l in listOf("*", "/", "%") || r in listOf("*", "/", "%") ->
+                    space(style.SPACE_AROUND_MULTIPLICATIVE_OPERATORS)
                 l in listOf("<", ">", "-", "!", "?") || r in listOf("<", ">", "?") -> return null
                 l in listOf("(", "[", ".", "@") || r in listOf(",", ":", ";", ".", "]", ")") -> 0
                 l == "{" && r == "}" -> 0
@@ -63,7 +86,7 @@ private class BloodBlock(node: ASTNode, private val indentation: Indent?) :
                 b.elementType == T.ARRAY && a.elementType == T.USAGE -> 0
                 else -> 1
             }
-        return Spacing.createSpacing(spaces, spaces, 0, true, 2)
+        return Spacing.createSpacing(spaces, spaces, 0, true, style.KEEP_BLANK_LINES_IN_CODE)
     }
 }
 

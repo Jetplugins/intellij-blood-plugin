@@ -40,6 +40,9 @@ val primitives =
 private val tokens by lazy {
     mapOf(
         "fn" to T.FN,
+        "impl" to T.IMPL,
+        "<" to T.LT,
+        ">" to T.GT,
         "struct" to T.STRUCT,
         "enum" to T.ENUM,
         "trait" to T.TRAIT,
@@ -109,7 +112,29 @@ class BloodLexer : LexerBase() {
             consume { it != '\n' && it != '\r' }
             return Types.comment
         }
-        if (c == 'r' && at() == '#') {
+        if (c == '"' && at() == '"' && at(1) == '"') {
+            end += 2
+            while (end < limit) {
+                if (at() == '"' && at(1) == '"' && at(2) == '"') {
+                    end += 3
+                    return T.STRING
+                }
+                if (source[end++] == '\\' && end < limit) end++
+            }
+            return TokenType.BAD_CHARACTER
+        }
+        if (c == 'b' && at() == '"') {
+            end++
+            while (end < limit) {
+                when (source[end++]) {
+                    '"' -> return T.STRING
+                    '\\' -> if (end < limit) end++
+                    '\n' -> break
+                }
+            }
+            return TokenType.BAD_CHARACTER
+        }
+        if (c == 'r' && at() in listOf('#', '"')) {
             consume { it == '#' }
             val hashes = end - start - 1
             if (at() == '"') {
@@ -146,6 +171,10 @@ class BloodLexer : LexerBase() {
                 consume { it.isLetterOrDigit() || it == '_' }
             }
             return T.NUMBER
+        }
+        if (c == '=' && at() == '>') {
+            end++
+            return T.FAT_ARROW
         }
         if ("$c${at()}" in pairs) {
             end++
