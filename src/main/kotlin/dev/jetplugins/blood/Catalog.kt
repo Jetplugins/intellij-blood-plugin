@@ -21,7 +21,7 @@ internal fun packageList(data:JsonObject)=data.rows("packages").associateBy{
 }
 internal fun BloodContext.packages(suggestion:String?=null){
  val manifest=root.resolve("package.blood")
- val actions=listOf("Browse first-party packages","Add by name or source","Update dependencies","Remove dependency","Why is this installed?","Package information","Fetch locked dependencies")
+ val actions=listOf("Browse first-party packages","Add by name or source","Update dependencies","Remove dependency","Why is this installed?","Package information","Fetch locked dependencies","Attach or detach sources")
  fun change(args:List<String>){
    require(manifest.isFile){"Select a file inside a Blood package."}
    val files=listOf(manifest,root.resolve("package.lock"))
@@ -60,6 +60,7 @@ internal fun BloodContext.packages(suggestion:String?=null){
      }
      1->ask("Package name, path or pinned Git source",word)?.let{add(it)}
      2->change(listOf("update"))
+     7->sources()
      6->if(confirm("Fetch dependencies from their configured hosts?","Fetch"))cli(listOf("pkg","fetch"),online=true)
      else->ask("Dependency name",word)?.let{name->
         require(name.matches(Regex("""[\w.]+"""))){"Invalid dependency"}

@@ -24,6 +24,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
  <depends>com.intellij.modules.platform</depends>
  <depends>com.redhat.devtools.lsp4ij</depends>
  <extensions defaultExtensionNs="com.intellij">
+    <additionalLibraryRootsProvider implementation="dev.jetplugins.blood.AttachedSources"/>
     <fileType name="Blood" language="Blood" implementationClass="dev.jetplugins.blood.BloodFileType" fieldName="INSTANCE" extensions="blood"/>
     <lang.fileViewProviderFactory language="Blood" implementationClass="dev.jetplugins.blood.BloodViews"/>
     <lang.parserDefinition language="BloodExpression" implementationClass="dev.jetplugins.blood.engine.parser.BloodParserDefinition"/>
