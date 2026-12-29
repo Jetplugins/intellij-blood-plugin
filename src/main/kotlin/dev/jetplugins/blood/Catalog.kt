@@ -57,7 +57,9 @@ internal fun BloodContext.packages(suggestion: String? = null) {
         )
     fun change(args: List<String>) {
         require(manifest.isFile) { "Select a file inside a Blood package." }
-        val files = listOf(manifest, root.resolve("package.lock"))
+        com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().saveAllDocuments()
+        val workspace=generateSequence(root){it.parentFile}.firstOrNull{it.resolve("workspace.blood").isFile}?:root
+        val files = listOf(manifest, workspace.resolve("workspace.blood"),workspace.resolve("package.lock"))
         val before = files.map { it.takeIf(File::isFile)?.lastModified() }
         val title = "blood pkg " + args.joinToString(" ")
         if (
@@ -77,7 +79,10 @@ internal fun BloodContext.packages(suggestion: String? = null) {
                     "Apply",
                 )
             ) {
-                check(before == files.map { it.takeIf(File::isFile)?.lastModified() }) {
+                check(before == files.map { it.takeIf(File::isFile)?.lastModified() } && files.none{f->
+                   val v=LocalFileSystem.getInstance().findFileByIoFile(f)
+                   v!=null && com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().isFileModified(v)
+                }) {
                     "Package changed. Preview again."
                 }
                 cli(listOf("pkg") + args, online = true) { out ->
@@ -87,12 +92,18 @@ internal fun BloodContext.packages(suggestion: String? = null) {
             }
         }
     }
-    fun add(name: String) {
+    fun add(name: String, packageInfo:JsonObject?=null) {
         require(name.isNotBlank() && !name.startsWith("-"))
         choose("Add $name", listOf("Production dependency", "Test dependency")) { kind ->
-            change(
-                listOf("add", name) + if (kind.startsWith("Test")) listOf("--test") else emptyList()
-            )
+            val args=mutableListOf("add",name)
+            if(kind.startsWith("Test"))args.add("--test")
+            val caps=packageInfo?.getAsJsonArray("caps")?.map{it.asString}.orEmpty()
+            if(caps.isNotEmpty() && confirm("Grant $name the following direct capabilities?\n\n"+caps.joinToString()+"\n\nCancel to proceed without grants.","Grant")){
+                require(caps.all{it.matches(Regex("[A-Za-z]+"))})
+                caps.forEach{args.add("--caps=$it")}
+            }
+            if(packageInfo?.field("ffi")=="own" && confirm("Allow native code for $name? Cancel to continue without native access.","Allow Native Code"))args.add("--allow-ffi")
+            change(args)
         }
     }
     if (suggestion != null) {
@@ -115,7 +126,7 @@ internal fun BloodContext.packages(suggestion: String? = null) {
                                 item.field("ffi") +
                                 "\nEarly development    " +
                                 item.field("early")
-                        if (details(name, summary, "Add Dependency…")) add(name)
+                        if (details(name, summary, "Add Dependency…")) add(name,item)
                     }
                 }
             1 -> ask("Package name, path or pinned Git source", word)?.let { add(it) }
