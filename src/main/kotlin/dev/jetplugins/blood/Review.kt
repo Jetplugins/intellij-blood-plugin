@@ -24,7 +24,7 @@ internal class Proposal(val file: PsiFile, val edits: List<Edit>) {
     }
 }
 
-private class Preview(titleText: String, private val files: List<Proposal>) :
+internal class Preview(titleText: String, private val files: List<Proposal>) :
     DialogWrapper(files.first().file.project) {
     private val project = files.first().file.project
     private val viewer = DiffManager.getInstance().createRequestPanel(project, disposable, null)
