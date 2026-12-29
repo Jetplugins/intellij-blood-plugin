@@ -86,6 +86,15 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                 executor: Executor,
                 runner: com.intellij.execution.runners.ProgramRunner<*>,
             ): ExecutionResult {
+                if(verb=="terminal"){
+                    if(!com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(project))throw ExecutionException("Trust this project before running terminal apps.")
+                    val command=project.tools().command(workingDirectory,listOf("run")+ParametersListUtil.parse(args)).withEnvironment(env).withEnvironment("TERM","xterm-256color")
+                    val process=KillableProcessHandler(PtyCommandLine(command).withConsoleMode(false).withInitialColumns(100).withInitialRows(32))
+                    val terminal=com.intellij.terminal.TerminalExecutionConsole(project,process)
+                    terminal.attachToProcess(process)
+                    ProcessTerminatedListener.attach(process)
+                    return DefaultExecutionResult(terminal,process)
+                }
                 if (!tests) return super.execute(executor, runner)
                 val process = startProcess()
                 val props = TestConsole(this@BloodRun, executor)
@@ -170,6 +179,7 @@ class RunEditor : SettingsEditor<BloodRun>() {
                 "build",
                 "bench",
                 "profile",
+                "terminal",
                 "lint",
                 "pkg",
                 "map",

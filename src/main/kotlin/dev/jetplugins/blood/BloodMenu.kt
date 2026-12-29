@@ -108,6 +108,7 @@ class BloodMenu:DefaultActionGroup(),DumbAware {
    add(BloodTool("WebAssembly…",BloodContext::wasm))
    add(BloodTool("C Interoperability…",BloodContext::ffi))
    add(BloodTool("HTTP Services…",BloodContext::http))
+   add(BloodTool("Run Terminal UI",BloodContext::terminal))
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT
