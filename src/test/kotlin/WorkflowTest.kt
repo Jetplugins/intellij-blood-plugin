@@ -138,6 +138,32 @@ fn add(id: u64, value: str)
         assertNull(uiChannels("ui.Color { r: -1.0, g: 0.0, b: 0.0, a: 1.0 }"))
     }
 
+    fun testPreviewStarterAndCompanion() {
+        val compiler = System.getenv("BLOOD_UI_26") ?: return
+        if (System.getenv("BLOOD_UI_ARCHIVES") == null) return
+        val program = ProjectKind.UI.files("sample").getValue("main.blood")
+        val line = program.lines().first { "struct Model" in it }
+        val view = program.replace(line, "")
+        val model = previewSource("namespace sample\n$line")
+        val files =
+            PreviewBuild.build(
+                compiler,
+                "",
+                view,
+                uiTargets(view).single(),
+                "",
+                false,
+                mapOf("model.blood" to model),
+            ) {}
+        assertEquals(listOf<Byte>(0, 97, 115, 109), files.getValue("surface.wasm").take(4))
+    }
+
+    fun testThemeSource() {
+        val input = "// ui.Theme.dark()\nlet palette = ui.Theme.dark()"
+        assertEquals("// ui.Theme.dark()\nlet palette = ui.Theme.light()", themeSource(input, true))
+        assertEquals(input, themeSource(input, false))
+    }
+
     fun testLiveTools() {
         val compilers =
             listOfNotNull(detect().takeIf { it.isNotBlank() }, System.getenv("BLOOD_UI_26"))
