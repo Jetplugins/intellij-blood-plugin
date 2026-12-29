@@ -295,6 +295,7 @@ fun JavaExec.configureBloodFormatter(checkOnly: Boolean) {
 tasks.register<JavaExec>("formatKotlin") { configureBloodFormatter(false) }
 tasks.register<JavaExec>("checkKotlinFormatting") { configureBloodFormatter(true) }
 tasks.buildSearchableOptions { enabled = false }
+tasks.matching { it.name in setOf("prepareJarSearchableOptions", "jarSearchableOptions") }.configureEach { enabled = false }
 
 // Separate, locally installable development build. Never an input to publication.
 tasks.register<Zip>("developmentZip") {
