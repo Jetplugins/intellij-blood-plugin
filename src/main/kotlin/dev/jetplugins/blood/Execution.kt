@@ -169,6 +169,7 @@ class RunEditor : SettingsEditor<BloodRun>() {
                 "check",
                 "build",
                 "bench",
+                "profile",
                 "lint",
                 "pkg",
                 "map",
