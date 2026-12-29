@@ -1,5 +1,6 @@
 package dev.jetplugins.blood
 
+import com.intellij.openapi.editor.ElementColorProvider
 import com.intellij.psi.*
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.TextRange
