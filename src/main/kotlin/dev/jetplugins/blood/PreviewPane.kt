@@ -151,7 +151,18 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
             }
         }
         size.addActionListener {
-            if (!updating && active && task == null) start(target?.offset ?: 0, true)
+            if (!updating && active && task == null) ctx.safe {
+                val web=browser?.cefBrowser
+                val selected=size.selectedItem.toString()
+                val dims=viewport(selected)
+                if(web==null)start(target?.offset?:0,true)
+                else{
+                   val width=dims?.let{"${it.first}px"}?:"100%"
+                   val height=dims?.let{"${it.second}px"}?:"100%"
+                   web.executeJavaScript("surfaceEl.style.width='$width';surfaceEl.style.height='$height';fit();",web.url,0)
+                   settings.viewport=selected
+                }
+            }
         }
         componentPanel.add(toolbar, BorderLayout.NORTH)
         componentPanel.add(center, BorderLayout.CENTER)
