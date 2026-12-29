@@ -154,6 +154,11 @@ priv fn invoice() -> u64 {
                         editor.setFocus()
                     }
                     editor.moveCaretToOffset(editor.text.lastIndexOf("greet()") + 3)
+                    val content =
+                        driver.cast(editor.editor, BloodEditor::class).getContentComponent()
+                    waitFor("Main editor has keyboard focus", 20.seconds) {
+                        driver.withContext(OnDispatcher.EDT) { content.isFocusOwner() }
+                    }
                     driver.invokeAction("CodeCompletion", now = false, component = editor.component)
                     waitFor("Blood completion", 30.seconds) { completionList().present() }
                     capture("completion", component)
@@ -368,7 +373,13 @@ priv fn invoice() -> u64 {
                         component = pricing.component,
                     )
                     ui.dialog(title = "Change Blood Signature") {
-                        x("//div[@accessiblename='Blood parameters']").shouldBe(present)
+                        val parameters = x("//div[@accessiblename='Blood parameters']")
+                        parameters.shouldBe(present)
+                        val table = driver.cast(parameters.component, BloodParameterTable::class)
+                        driver.withContext(OnDispatcher.EDT) { table.requestFocusInWindow() }
+                        waitFor("Signature table has keyboard focus", 15.seconds) {
+                            driver.withContext(OnDispatcher.EDT) { table.isFocusOwner() }
+                        }
                         // The table's own shortcut and accessible feedback are under test.
                         @Suppress("OPT_IN_USAGE")
                         keyboard {
@@ -507,6 +518,13 @@ interface BloodDumb {
 @Remote("com.intellij.openapi.editor.impl.EditorImpl")
 interface BloodEditor {
     fun setFontSize(size: Int)
+
+    fun getContentComponent(): BloodEditorContent
+}
+
+@Remote("javax.swing.JComponent")
+interface BloodEditorContent {
+    fun isFocusOwner(): Boolean
 }
 
 @Remote("com.intellij.xdebugger.XDebuggerManager", plugin = "dev.jetplugins.blood")
@@ -612,6 +630,13 @@ interface BloodUiTestResults {
     fun getFailedTestCount(): Int
 
     fun getIgnoredTestCount(): Int
+}
+
+@Remote("javax.swing.JTable")
+interface BloodParameterTable {
+    fun requestFocusInWindow(): Boolean
+
+    fun isFocusOwner(): Boolean
 }
 
 @Remote("javax.swing.JList")
