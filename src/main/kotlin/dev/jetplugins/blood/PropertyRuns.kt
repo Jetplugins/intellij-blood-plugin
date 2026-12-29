@@ -1,0 +1,62 @@
+package dev.jetplugins.blood
+
+import com.google.gson.*
+import com.intellij.openapi.util.Key
+import java.io.File
+
+internal data class Repro(val test:String,val original:String,val reduced:String,val seed:String,val probes:String,val cwd:String){
+ override fun toString()="$test    ·    seed $seed    ·    $probes shrink probes"
+}
+internal val recorded=Key.create<List<Repro>>("blood.failures")
+internal fun repros(report:JsonObject,cwd:String)=report.rows("choices").mapNotNull{test->
+ val o=test.get("observation")?.takeIf{it.isJsonObject}?.asJsonObject?:return@mapNotNull null
+ val original=o.field("original").takeIf{it.startsWith("bt1_")}?:return@mapNotNull null
+ Repro(test.field("name"),original,o.field("reduced").takeIf{it.startsWith("bt1_")}?:original,o.field("seed"),o.field("probes"),cwd)
+}
+internal fun formatTrace(data:JsonObject)=data.rows("choices").joinToString("\n\n"){t->
+ val o=t.get("observation")?.takeIf{it.isJsonObject}?.asJsonObject?:return@joinToString t.field("refusal")
+ buildString {
+   appendLine(t.field("name")+"    "+o.field("stop"))
+   appendLine(o.field("detail"))
+   for(k in listOf("seed","original","reduced","probes","events")) if(o.field(k).isNotBlank())appendLine("$k    "+o.field(k))
+   for(fr in o.rows("frames")){
+     appendLine("\n"+fr.field("symbol"))
+     for(v in fr.rows("locals")) appendLine("    "+v.field("name")+" = "+v.field("value"))
+   }
+   for(event in o.rows("history"))appendLine("${event.field("step")}\t${event.field("symbol")}\t${event.get("kind")}\t${event.get("span")?.takeUnless{it.isJsonNull}?:""}")
+ }
+}
+internal fun BloodContext.propertyRuns(){
+ val actions=listOf("Replay reduced case","Replay original case","Trace reduced case","Save reproduction command","Run seed","Run trials","Fuzz for seconds","Replay saved token")
+ choose("Property Tests",actions){op->
+   val i=actions.indexOf(op)
+   fun execute(args:List<String>,dir:File){
+     cli(listOf("--json","test","--engine","vm")+args,dir,acceptFailure=true){raw->
+       val report=JsonParser.parseString(raw).asJsonObject
+       val failures=repros(report,dir.path)
+       if(failures.isNotEmpty())project.putUserData(recorded,failures)
+       show("Property results.txt",formatTrace(report).ifBlank{raw})
+     }
+   }
+   when(i){
+     in 0..3->choose("Recorded Failures",project.getUserData(recorded).orEmpty()){r->
+        val token=if(i==1)r.original else r.reduced
+        require(token.matches(Regex("""bt1_[^\s\u0000]+""")))
+        if(i==3){
+          val config=com.intellij.execution.RunManager.getInstance(project)
+          val entry=config.createConfiguration(config.suggestUniqueName("Replay "+r.test),com.intellij.execution.configurations.ConfigurationTypeUtil.findConfigurationType(RunType::class.java).configurationFactories.first())
+          (entry.configuration as BloodRun).apply{workingDirectory=r.cwd;verb="test";args=com.intellij.util.execution.ParametersListUtil.join(listOf("--engine","vm","--replay",token))}
+          config.addConfiguration(entry)
+          config.selectedConfiguration=entry
+        }else execute((if(i==2)listOf("--trace")else emptyList())+listOf("--replay",token),File(r.cwd))
+     }
+     7->ask("Replay token")?.let{require(it.startsWith("bt1_"));execute(listOf("--replay",it),root)}
+     else->{
+       val filter=ask("Test name filter",word)?:return@choose
+       val count=ask(op,if(i==4)"0" else "10")?:return@choose
+       require(count.toULongOrNull()!=null && (i==4 || count.toLong() in 1..1000000)){"Enter a valid count or seed"}
+       execute(listOf("-k",filter,listOf("--seed","--trials","--fuzz")[i-4],count+if(i==6)"s" else ""),root)
+     }
+   }
+ }
+}

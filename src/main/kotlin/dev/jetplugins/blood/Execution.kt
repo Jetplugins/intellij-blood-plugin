@@ -108,7 +108,7 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                                 ParametersListUtil.parse(args),
                         )
                         .withEnvironment(env)
-                return (if (tests) TestProcess(cmd) else KillableColoredProcessHandler(cmd)).also {
+                return (if (tests) TestProcess(cmd, project) else KillableColoredProcessHandler(cmd)).also {
                     ProcessTerminatedListener.attach(it)
                 }
             }
