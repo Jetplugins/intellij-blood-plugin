@@ -60,7 +60,8 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     private val extras=linkedMapOf<String,()->Unit>()
     private val ctx=BloodContext(project,null,source)
     private fun more(){
-        ctx.choose("Preview Tools",extras.keys.toList()){extras.getValue(it)()}
+        val available=extras.keys.filter{browser!=null || it.startsWith("Include") || it.startsWith("Edit")}
+        ctx.choose("Preview Tools",available){extras.getValue(it)()}
     }
     private var target: UiTarget? = null
     private var lastResources:Map<String,ByteArray>?=null

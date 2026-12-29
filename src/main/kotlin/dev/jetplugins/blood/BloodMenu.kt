@@ -27,7 +27,17 @@ internal class BloodContext(val project:Project, val editor:Editor?, val file:Vi
  fun ask(label:String,initial:String="") = Messages.showInputDialog(project,label,"Blood",null,initial,null)?.trim()
  fun <T:Any> choose(title:String,items:List<T>,action:(T)->Unit) {
    if(items.isEmpty()) return fail("No results for $title.")
-   JBPopupFactory.getInstance().createPopupChooserBuilder(items).setTitle(title).setNamerForFiltering{it.toString()}.setItemChosenCallback{safe{action(it)}}.createPopup().showCenteredInCurrentWindow(project)
+   JBPopupFactory.getInstance().createPopupChooserBuilder(items).setTitle(title).setRenderer(object:javax.swing.DefaultListCellRenderer(){
+       override fun getListCellRendererComponent(list:javax.swing.JList<*>?,value:Any?,index:Int,isSelected:Boolean,cellHasFocus:Boolean):java.awt.Component{
+          super.getListCellRendererComponent(list,value,index,isSelected,cellHasFocus)
+          putClientProperty("html.disable",true)
+          border=com.intellij.util.ui.JBUI.Borders.empty(4,12)
+          val full=value.toString().replace('\n',' ')
+          text=if(full.length>88)full.take(85)+"…" else full
+          toolTipText=if(text!=full)full else null
+          return this
+       }
+    }).setNamerForFiltering{it.toString()}.setItemChosenCallback{safe{action(it)}}.createPopup().showCenteredInCurrentWindow(project)
  }
  fun safe(block:()->Unit) {
    try {block()} catch(e: ProcessCanceledException){throw e} catch(e:Exception){fail(e.message ?: "Unable to complete Blood action")}
@@ -51,6 +61,8 @@ internal class BloodContext(val project:Project, val editor:Editor?, val file:Vi
    Licensing.problem()?.let{error(it)}
    FileDocumentManager.getInstance().saveAllDocuments()
    val cmd=owner.tools().command(cwd.path,args).withCharset(Charsets.UTF_8)
+   if("rewrite" in args.take(2))cmd.withEnvironment("BLOOD_TOOLCHAIN","local")
+   if("wasm32-unknown-unknown" in args && owner.tools().linker.isNotBlank())cmd.withEnvironment("BLOOD_WASM_LD",owner.tools().linker)
    if(!online) cmd.withEnvironment("BLOOD_OFFLINE","1")
    object:Task.Backgroundable(owner,"Blood · "+args.filterNot{it.startsWith("-")}.firstOrNull().orEmpty().take(50),true){
       var result=""
