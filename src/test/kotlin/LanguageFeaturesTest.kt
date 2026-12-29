@@ -95,12 +95,15 @@ class LanguageFeaturesTest : BasePlatformTestCase() {
             try {
                 kind.create(root, "catalog")
                 assertTrue(Files.isRegularFile(root.resolve(kind.entry)))
-                if(kind==ProjectKind.UI || kind==ProjectKind.HTTP){
-                    val sample=Files.readString(root.resolve(kind.entry))
-                    if(kind==ProjectKind.UI)assertEquals("Model",uiTargets(sample).single().model)
-                    else assertEquals("/status",routes(sample).single().path)
-                    assertTrue(Files.readString(root.resolve("package.blood")).contains("source: .Blood"))
-                }else if (binary.isNotEmpty() && kind != ProjectKind.WORKSPACE) {
+                if (kind == ProjectKind.UI || kind == ProjectKind.HTTP) {
+                    val sample = Files.readString(root.resolve(kind.entry))
+                    if (kind == ProjectKind.UI)
+                        assertEquals("Model", uiTargets(sample).single().model)
+                    else assertEquals("/status", routes(sample).single().path)
+                    assertTrue(
+                        Files.readString(root.resolve("package.blood")).contains("source: .Blood")
+                    )
+                } else if (binary.isNotEmpty() && kind != ProjectKind.WORKSPACE) {
                     val process =
                         ProcessBuilder(binary, "test")
                             .directory(root.toFile())

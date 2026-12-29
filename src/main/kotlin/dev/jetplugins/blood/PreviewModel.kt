@@ -163,10 +163,14 @@ internal fun viewport(size: String): Pair<Int, Int>? {
     return dims[0] to dims[1]
 }
 
-internal fun themeSource(source:String,light:Boolean):String{
-    val code=uiCode(source)
-    val matches=Regex("""\bui\.Theme\.(?:light|dark)\(\)""").findAll(code).toList()
-    val out=StringBuilder(source)
-    for(m in matches.asReversed())out.replace(m.range.first,m.range.last+1,if(light)"ui.Theme.light()" else "ui.Theme.dark()")
+internal fun themeSource(source: String, light: Boolean): String {
+    val code = uiCode(source)
+    val matches = Regex("""\bui\.Theme\.(?:light|dark)\(\)""").findAll(code).toList()
+    val out = StringBuilder(source)
+    for (m in matches.asReversed()) out.replace(
+        m.range.first,
+        m.range.last + 1,
+        if (light) "ui.Theme.light()" else "ui.Theme.dark()",
+    )
     return out.toString()
 }

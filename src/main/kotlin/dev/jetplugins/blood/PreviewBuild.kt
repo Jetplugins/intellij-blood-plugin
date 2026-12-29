@@ -121,7 +121,7 @@ internal object PreviewBuild {
         target: UiTarget,
         initial: String,
         canvas: Boolean,
-        siblings: Map<String,String> = emptyMap(),
+        siblings: Map<String, String> = emptyMap(),
         cancel: () -> Unit,
     ): Map<String, ByteArray> {
         check(File(compiler).isFile) { "Select a Blood compiler in Settings → Blood." }
@@ -157,7 +157,12 @@ internal object PreviewBuild {
                         digest.update(it.toByteArray())
                         digest.update(0)
                     }
-                siblings.toSortedMap().forEach{(name,code)->digest.update(name.toByteArray());digest.update(0);digest.update(code.toByteArray());digest.update(0)}
+                siblings.toSortedMap().forEach { (name, code) ->
+                    digest.update(name.toByteArray())
+                    digest.update(0)
+                    digest.update(code.toByteArray())
+                    digest.update(0)
+                }
                 val key = java.util.HexFormat.of().formatHex(digest.digest())
                 val cache = File(root, "modules/$key.wasm")
                 if (!cache.isFile) {
@@ -194,7 +199,9 @@ internal object PreviewBuild {
                     File(pkg, "package.blood").writeBytes(read("tools/ui-preview/package.blood"))
                     File(pkg, "view.blood").writeText(view)
                     File(pkg, "frame.blood").writeText(frame)
-                    siblings.values.forEachIndexed{i,body-> File(pkg,"helper_$i.blood").writeText(body)}
+                    siblings.values.forEachIndexed { i, body ->
+                        File(pkg, "helper_$i.blood").writeText(body)
+                    }
                     val db = listOf("--db", "db")
                     run(dir, compiler, db + listOf("load", "."), linker, cancel)
                     run(

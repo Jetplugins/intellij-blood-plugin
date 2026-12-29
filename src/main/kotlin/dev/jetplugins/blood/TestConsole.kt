@@ -48,9 +48,20 @@ object TestReport {
                     "testStarted",
                     " locationHint='" + escape(testUrl(test["name"].asString)) + "'",
                 )
-                if(obs!=null && obs.field("original").startsWith("bt1_")){
-                    val details="Seed "+obs.field("seed")+" · "+obs.field("probes")+" shrink probes\nOriginal "+obs.field("original")+"\nReduced "+obs.field("reduced")+"\n"+obs.field("rerun")+"\nTools → Blood → Property Tests and Replay\n"
-                    event("testStdOut"," out='"+escape(details)+"'")
+                if (obs != null && obs.field("original").startsWith("bt1_")) {
+                    val details =
+                        "Seed " +
+                            obs.field("seed") +
+                            " · " +
+                            obs.field("probes") +
+                            " shrink probes\nOriginal " +
+                            obs.field("original") +
+                            "\nReduced " +
+                            obs.field("reduced") +
+                            "\n" +
+                            obs.field("rerun") +
+                            "\nTools → Blood → Property Tests and Replay\n"
+                    event("testStdOut", " out='" + escape(details) + "'")
                 }
                 val stop = obs?.field("stop")
                 val detail = obs?.field("detail").orEmpty()
@@ -80,7 +91,10 @@ object TestReport {
     }
 }
 
-class TestProcess(private val command: GeneralCommandLine, private val owner: com.intellij.openapi.project.Project)  : OSProcessHandler(command) {
+class TestProcess(
+    private val command: GeneralCommandLine,
+    private val owner: com.intellij.openapi.project.Project,
+) : OSProcessHandler(command) {
     private val output = StringBuffer()
 
     override fun notifyTextAvailable(text: String, outputType: Key<*>) {
@@ -93,8 +107,12 @@ class TestProcess(private val command: GeneralCommandLine, private val owner: co
             val raw = output.toString()
             val messages =
                 try {
-                    val cases = repros(JsonParser.parseString(raw).asJsonObject,command.workDirectory?.path ?: owner.basePath.orEmpty())
-                    if(cases.isNotEmpty())owner.putUserData(recorded,cases)
+                    val cases =
+                        repros(
+                            JsonParser.parseString(raw).asJsonObject,
+                            command.workDirectory?.path ?: owner.basePath.orEmpty(),
+                        )
+                    if (cases.isNotEmpty()) owner.putUserData(recorded, cases)
                     TestReport.messages(raw)
                 } catch (_: com.google.gson.JsonParseException) {
                     emptyList()

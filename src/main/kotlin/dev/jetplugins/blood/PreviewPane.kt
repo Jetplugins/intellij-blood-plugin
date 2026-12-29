@@ -54,17 +54,24 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     private val native =
         button("Run package in a native window", AllIcons.Actions.RunAll) { native() }
     private val jump = button("Go to build error", AllIcons.Actions.EditSource) { jump() }
-    private val overrides=mutableMapOf<PairKey,String>()
-    private data class PairKey(val model:String,val variant:String)
-    private var siblings=listOf<String>()
-    private val extras=linkedMapOf<String,()->Unit>()
-    private val ctx=BloodContext(project,null,source)
-    private fun more(){
-        val available=extras.keys.filter{browser!=null || it.startsWith("Include") || it.startsWith("Edit")}
-        ctx.choose("Preview Tools",available){extras.getValue(it)()}
+    private val overrides = mutableMapOf<PairKey, String>()
+
+    private data class PairKey(val model: String, val variant: String)
+
+    private var siblings = listOf<String>()
+    private val extras = linkedMapOf<String, () -> Unit>()
+    private val ctx = BloodContext(project, null, source)
+
+    private fun more() {
+        val available =
+            extras.keys.filter {
+                browser != null || it.startsWith("Include") || it.startsWith("Edit")
+            }
+        ctx.choose("Preview Tools", available) { extras.getValue(it)() }
     }
+
     private var target: UiTarget? = null
-    private var lastResources:Map<String,ByteArray>?=null
+    private var lastResources: Map<String, ByteArray>? = null
     private var browser: JBCefBrowser? = null
     private var host: PreviewHost? = null
     private var task: ProgressIndicator? = null
@@ -84,27 +91,36 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         }
 
     init {
-        extras["Edit initial state…"]={
-            val t=target?:error("Start the preview first.")
-            val variant=variants.selectedItem as? UiVariant
-            val key=PairKey(t.model,variant?.name.orEmpty())
-            ctx.ask("Initial model expression · clear to restore the catalog",overrides[key]?:variant?.initial?.ifBlank{null}?:t.model+" {}")?.let{initial->
-              if(initial.isBlank())overrides.remove(key) else overrides[key]=initial
-              start(t.offset,true)
-            }
+        extras["Edit initial state…"] = {
+            val t = target ?: error("Start the preview first.")
+            val variant = variants.selectedItem as? UiVariant
+            val key = PairKey(t.model, variant?.name.orEmpty())
+            ctx.ask(
+                    "Initial model expression · clear to restore the catalog",
+                    overrides[key] ?: variant?.initial?.ifBlank { null } ?: t.model + " {}",
+                )
+                ?.let { initial ->
+                    if (initial.isBlank()) overrides.remove(key) else overrides[key] = initial
+                    start(t.offset, true)
+                }
         }
-        extras["Inspect layout and accessibility…"]={inspect()}
-        extras["Pause animation"]={setPaused(true)}
-        extras["Resume animation"]={setPaused(false)}
-        extras["Compare viewport sizes…"]={compareSizes()}
-        extras["Save visual baseline"]={compareImage(true)}
-        extras["Compare to baseline…"]={compareImage(false)}
-        extras["Compare light and dark themes…"]={themes()}
-        extras["Include sibling files…"]={
-           ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
-              siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
-              start(target?.offset?:0,true)
-           }
+        extras["Inspect layout and accessibility…"] = { inspect() }
+        extras["Pause animation"] = { setPaused(true) }
+        extras["Resume animation"] = { setPaused(false) }
+        extras["Compare viewport sizes…"] = { compareSizes() }
+        extras["Save visual baseline"] = { compareImage(true) }
+        extras["Compare to baseline…"] = { compareImage(false) }
+        extras["Compare light and dark themes…"] = { themes() }
+        extras["Include sibling files…"] = {
+            ctx.ask(
+                    "Saved helper files in this directory, separated by commas",
+                    siblings.joinToString(),
+                )
+                ?.let { input ->
+                    siblings =
+                        input.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    start(target?.offset ?: 0, true)
+                }
         }
         run.addActionListener { start(target?.offset ?: 0) }
         stopButton.isEnabled = false
@@ -118,7 +134,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                 stopButton,
                 size,
                 camera,
-                button("Preview tools",AllIcons.Actions.More){more()},
+                button("Preview tools", AllIcons.Actions.More) { more() },
                 native,
                 button("UI preview settings", AllIcons.General.Settings) {
                     ShowSettingsUtil.getInstance()
@@ -152,18 +168,23 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
             }
         }
         size.addActionListener {
-            if (!updating && active && task == null) ctx.safe {
-                val web=browser?.cefBrowser
-                val selected=size.selectedItem.toString()
-                val dims=viewport(selected)
-                if(web==null)start(target?.offset?:0,true)
-                else{
-                   val width=dims?.let{"${it.first}px"}?:"100%"
-                   val height=dims?.let{"${it.second}px"}?:"100%"
-                   web.executeJavaScript("surfaceEl.style.width='$width';surfaceEl.style.height='$height';fit();",web.url,0)
-                   settings.viewport=selected
+            if (!updating && active && task == null)
+                ctx.safe {
+                    val web = browser?.cefBrowser
+                    val selected = size.selectedItem.toString()
+                    val dims = viewport(selected)
+                    if (web == null) start(target?.offset ?: 0, true)
+                    else {
+                        val width = dims?.let { "${it.first}px" } ?: "100%"
+                        val height = dims?.let { "${it.second}px" } ?: "100%"
+                        web.executeJavaScript(
+                            "surfaceEl.style.width='$width';surfaceEl.style.height='$height';fit();",
+                            web.url,
+                            0,
+                        )
+                        settings.viewport = selected
+                    }
                 }
-            }
         }
         componentPanel.add(toolbar, BorderLayout.NORTH)
         componentPanel.add(center, BorderLayout.CENTER)
@@ -293,7 +314,9 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
             choices.find { it.name == old?.name }?.let { variants.selectedItem = it }
             val selected = variants.selectedItem as? UiVariant
             if (!keepSize && selected != null && selected != old) size.selectedItem = selected.size
-            initial = overrides[PairKey(chosen.model,selected?.name.orEmpty())]?:selected?.initial.orEmpty()
+            initial =
+                overrides[PairKey(chosen.model, selected?.name.orEmpty())]
+                    ?: selected?.initial.orEmpty()
             dims = viewport(size.selectedItem.toString())
         } catch (e: Exception) {
             return problem(e.message ?: "Invalid preview configuration")
@@ -309,7 +332,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         idle.text = "Compiling Blood UI…"
         size.isEnabled = false
         status.text = "Building ${chosen.model}…"
-        val includes=siblings
+        val includes = siblings
         val progress = ProgressIndicatorBase()
         task = progress
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -321,7 +344,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                     chosen,
                     initial,
                     settings.canvas,
-                    helpers(File(source.path),text,includes),
+                    helpers(File(source.path), text, includes),
                 ) {
                     progress.checkCanceled()
                 }
@@ -341,7 +364,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                         }
                     host?.close()
                     host = next
-                    lastResources=result.getOrThrow()
+                    lastResources = result.getOrThrow()
                     web.loadURL(next.url)
                     camera.isEnabled = true
                     status.text =
@@ -417,130 +440,232 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
             }
     }
 
-
-    private fun setPaused(paused:Boolean){
-       val client=browser?.cefBrowser?.devToolsClient?:error("Start the preview first.")
-       client.executeDevToolsMethod("Emulation.setVirtualTimePolicy",if(paused)"""{"policy":"pause"}""" else """{"policy":"advance"}""")
-       status.text=if(paused)"Preview clock paused" else "Preview clock resumed"
+    private fun setPaused(paused: Boolean) {
+        val client = browser?.cefBrowser?.devToolsClient ?: error("Start the preview first.")
+        client.executeDevToolsMethod(
+            "Emulation.setVirtualTimePolicy",
+            if (paused) """{"policy":"pause"}""" else """{"policy":"advance"}""",
+        )
+        status.text = if (paused) "Preview clock paused" else "Preview clock resumed"
     }
 
-    private fun inspect(){
-       val web=browser?:error("Start the preview first.")
-       val expression="""JSON.stringify(Array.from(document.querySelectorAll('#access [data-id],#access-overlay [data-id]')).slice(0,500).map(e=>{
+    private fun inspect() {
+        val web = browser ?: error("Start the preview first.")
+        val expression =
+            """JSON.stringify(Array.from(document.querySelectorAll('#access [data-id],#access-overlay [data-id]')).slice(0,500).map(e=>{
            const r=e.getBoundingClientRect();
            return {id:e.dataset.id, role:e.getAttribute('role')||e.localName, label:e.getAttribute('aria-label')||e.textContent||'',bounds:[r.x,r.y,r.width,r.height].map(Math.round).join(' '),tab:e.tabIndex,disabled:e.disabled||e.getAttribute('aria-disabled')==='true'};
        }))"""
-       val payload=com.google.gson.Gson().toJson(mapOf("expression" to expression,"returnByValue" to true))
-       web.cefBrowser.devToolsClient.executeDevToolsMethod("Runtime.evaluate",payload).whenComplete{result,ex->
-          ApplicationManager.getApplication().invokeLater {
-            if(closed || web!==browser)return@invokeLater
-            ctx.safe{
-              if(ex!=null)error(ex.message.orEmpty())
-              val raw=com.google.gson.JsonParser.parseString(result).asJsonObject.getAsJsonObject("result").field("value")
-              val list=com.google.gson.JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
-              val rows=list.associateBy{n->
-                 n.field("label").ifBlank{"Missing label"}+"   ·   "+n.field("role")+"   ·   "+n.field("bounds")+"    #"+n.field("id")
-              }
-              ctx.choose("Controls · x, y, width, height",rows.keys.toList()){label->
-                 val node=rows.getValue(label)
-                 val id=node.field("id")
-                 require(id.matches(Regex("[a-fA-F0-9]+")))
-                 web.cefBrowser.executeJavaScript("document.querySelector('[data-id=\"$id\"]')?.animate([{outline:'3px solid #ffaf28'},{outline:'3px solid transparent'}],3000)",web.cefBrowser.url,0)
-                 val name=node.field("label")
-                 val quoted="\"$name\""
-                 val at=document.text.indexOf(quoted)
-                 if(name.isNotBlank() && at>=0 && document.text.lastIndexOf(quoted)==at){
-                    val ed=FileEditorManager.getInstance(project).getAllEditors(source).filterIsInstance<UiSplit>().firstOrNull()?.textEditor?.editor
-                    ed?.caretModel?.moveToOffset(at)
-                    ed?.scrollingModel?.scrollToCaret(com.intellij.openapi.editor.ScrollType.CENTER)
-                 }
-                 status.text="Tab index "+node.field("tab")+" · Disabled "+node.field("disabled")+" · "+label
-              }
+        val payload =
+            com.google.gson
+                .Gson()
+                .toJson(mapOf("expression" to expression, "returnByValue" to true))
+        web.cefBrowser.devToolsClient
+            .executeDevToolsMethod("Runtime.evaluate", payload)
+            .whenComplete { result, ex ->
+                ApplicationManager.getApplication().invokeLater {
+                    if (closed || web !== browser) return@invokeLater
+                    ctx.safe {
+                        if (ex != null) error(ex.message.orEmpty())
+                        val raw =
+                            com.google.gson.JsonParser.parseString(result)
+                                .asJsonObject
+                                .getAsJsonObject("result")
+                                .field("value")
+                        val list =
+                            com.google.gson.JsonParser.parseString(raw).asJsonArray.map {
+                                it.asJsonObject
+                            }
+                        val rows = list.associateBy { n ->
+                            n.field("label").ifBlank { "Missing label" } +
+                                "   ·   " +
+                                n.field("role") +
+                                "   ·   " +
+                                n.field("bounds") +
+                                "    #" +
+                                n.field("id")
+                        }
+                        ctx.choose("Controls · x, y, width, height", rows.keys.toList()) { label ->
+                            val node = rows.getValue(label)
+                            val id = node.field("id")
+                            require(id.matches(Regex("[a-fA-F0-9]+")))
+                            web.cefBrowser.executeJavaScript(
+                                "document.querySelector('[data-id=\"$id\"]')?.animate([{outline:'3px solid #ffaf28'},{outline:'3px solid transparent'}],3000)",
+                                web.cefBrowser.url,
+                                0,
+                            )
+                            val name = node.field("label")
+                            val quoted = "\"$name\""
+                            val at = document.text.indexOf(quoted)
+                            if (
+                                name.isNotBlank() &&
+                                    at >= 0 &&
+                                    document.text.lastIndexOf(quoted) == at
+                            ) {
+                                val ed =
+                                    FileEditorManager.getInstance(project)
+                                        .getAllEditors(source)
+                                        .filterIsInstance<UiSplit>()
+                                        .firstOrNull()
+                                        ?.textEditor
+                                        ?.editor
+                                ed?.caretModel?.moveToOffset(at)
+                                ed?.scrollingModel?.scrollToCaret(
+                                    com.intellij.openapi.editor.ScrollType.CENTER
+                                )
+                            }
+                            status.text =
+                                "Tab index " +
+                                    node.field("tab") +
+                                    " · Disabled " +
+                                    node.field("disabled") +
+                                    " · " +
+                                    label
+                        }
+                    }
+                }
             }
-          }
-       }
     }
 
+    private fun compareSizes(themes: Map<String, Map<String, ByteArray>>? = null) {
+        val data = lastResources ?: error("Start a preview first.")
+        object : DialogWrapper(project) {
+                init {
+                    title = if (themes == null) "Responsive Preview" else "Theme Comparison"
+                    init()
+                }
 
-    private fun compareSizes(themes:Map<String,Map<String,ByteArray>>?=null){
-       val data=lastResources?:error("Start a preview first.")
-       object:DialogWrapper(project){
-          init{title=if(themes==null)"Responsive Preview" else "Theme Comparison"; init()}
-          override fun createActions()=arrayOf(okAction)
-          override fun createCenterPanel()=JPanel(java.awt.GridLayout(1,0,JBUI.scale(8),0)).apply{
-             preferredSize=JBUI.size(1050,580)
-             for(label in themes?.keys?:uiSizes.drop(1)){
-                val server=PreviewHost(themes?.get(label)?:data,if(themes==null)viewport(label)else null)
-                Disposer.register(disposable,com.intellij.openapi.Disposable{server.close()})
-                val web=JBCefBrowser()
-                Disposer.register(disposable,web)
-                add(JPanel(BorderLayout()).apply{
-                   add(JBLabel(label,SwingConstants.CENTER),BorderLayout.NORTH)
-                   add(web.component)
-                })
-                web.loadURL(server.url)
-             }
-          }
-       }.show()
+                override fun createActions() = arrayOf(okAction)
+
+                override fun createCenterPanel() =
+                    JPanel(java.awt.GridLayout(1, 0, JBUI.scale(8), 0)).apply {
+                        preferredSize = JBUI.size(1050, 580)
+                        for (label in themes?.keys ?: uiSizes.drop(1)) {
+                            val server =
+                                PreviewHost(
+                                    themes?.get(label) ?: data,
+                                    if (themes == null) viewport(label) else null,
+                                )
+                            Disposer.register(
+                                disposable,
+                                com.intellij.openapi.Disposable { server.close() },
+                            )
+                            val web = JBCefBrowser()
+                            Disposer.register(disposable, web)
+                            add(
+                                JPanel(BorderLayout()).apply {
+                                    add(JBLabel(label, SwingConstants.CENTER), BorderLayout.NORTH)
+                                    add(web.component)
+                                }
+                            )
+                            web.loadURL(server.url)
+                        }
+                    }
+            }
+            .show()
     }
 
-
-    private fun compareImage(save:Boolean){
-       val web=browser?:error("Start the preview first.")
-       val id=java.util.UUID.nameUUIDFromBytes((project.relativeUi(source)+"|"+variants.selectedItem+"|"+size.selectedItem).toByteArray())
-       val file=File(com.intellij.openapi.application.PathManager.getSystemPath(),"blood/screens/${project.locationHash}/$id.png")
-       if(save && file.exists() && !ctx.confirm("Replace the reference for this variant and viewport?","Replace"))return
-       if(!save && !file.exists())error("Save a baseline for this variant and size first.")
-       web.cefBrowser.devToolsClient.executeDevToolsMethod("Page.captureScreenshot","""{"format":"png","fromSurface":true}""").thenApplyAsync{response->
-          val bytes=java.util.Base64.getDecoder().decode(com.google.gson.JsonParser.parseString(response).asJsonObject.field("data"))
-          if(save){
-             file.parentFile.mkdirs()
-             file.writeBytes(bytes)
-             null
-          }else{
-             val current=javax.imageio.ImageIO.read(bytes.inputStream())
-             val reference=javax.imageio.ImageIO.read(file)
-             val (count,mask)=pixelChanges(reference,current)
-             listOf(reference,current,mask) to count
-          }
-       }.whenComplete{result,error->
-           ApplicationManager.getApplication().invokeLater {
-               if(!closed && browser===web)when{
-                  error!=null->ctx.fail(error.message.orEmpty())
-                  result==null->status.text="Reference saved"
-                  else->ctx.imageReview(result.first,result.second)
-               }
-           }
-       }
+    private fun compareImage(save: Boolean) {
+        val web = browser ?: error("Start the preview first.")
+        val id =
+            java.util.UUID.nameUUIDFromBytes(
+                (project.relativeUi(source) + "|" + variants.selectedItem + "|" + size.selectedItem)
+                    .toByteArray()
+            )
+        val file =
+            File(
+                com.intellij.openapi.application.PathManager.getSystemPath(),
+                "blood/screens/${project.locationHash}/$id.png",
+            )
+        if (
+            save &&
+                file.exists() &&
+                !ctx.confirm("Replace the reference for this variant and viewport?", "Replace")
+        )
+            return
+        if (!save && !file.exists()) error("Save a baseline for this variant and size first.")
+        web.cefBrowser.devToolsClient
+            .executeDevToolsMethod(
+                "Page.captureScreenshot",
+                """{"format":"png","fromSurface":true}""",
+            )
+            .thenApplyAsync { response ->
+                val bytes =
+                    java.util.Base64.getDecoder()
+                        .decode(
+                            com.google.gson.JsonParser.parseString(response)
+                                .asJsonObject
+                                .field("data")
+                        )
+                if (save) {
+                    file.parentFile.mkdirs()
+                    file.writeBytes(bytes)
+                    null
+                } else {
+                    val current = javax.imageio.ImageIO.read(bytes.inputStream())
+                    val reference = javax.imageio.ImageIO.read(file)
+                    val (count, mask) = pixelChanges(reference, current)
+                    listOf(reference, current, mask) to count
+                }
+            }
+            .whenComplete { result, error ->
+                ApplicationManager.getApplication().invokeLater {
+                    if (!closed && browser === web)
+                        when {
+                            error != null -> ctx.fail(error.message.orEmpty())
+                            result == null -> status.text = "Reference saved"
+                            else -> ctx.imageReview(result.first, result.second)
+                        }
+                }
+            }
     }
 
+    private fun themes() {
+        val chosen = target ?: error("Start the preview first.")
+        val raw = document.text
+        require(themeSource(raw, true) != themeSource(raw, false)) {
+            "This view does not use ui.Theme.light() or ui.Theme.dark()."
+        }
+        val variant = variants.selectedItem as? UiVariant
+        val initial =
+            overrides[PairKey(chosen.model, variant?.name.orEmpty())] ?: variant?.initial.orEmpty()
+        val includes = siblings
+        val panelOwner = project
+        val id = generation
+        require(TrustedProjects.isProjectTrusted(panelOwner))
+        Licensing.problem()?.let { error(it) }
+        object : Task.Backgroundable(panelOwner, "Building UI themes", true) {
+                val compiled = linkedMapOf<String, Map<String, ByteArray>>()
 
-    private fun themes(){
-       val chosen=target?:error("Start the preview first.")
-       val raw=document.text
-       require(themeSource(raw,true)!=themeSource(raw,false)){"This view does not use ui.Theme.light() or ui.Theme.dark()."}
-       val variant=variants.selectedItem as? UiVariant
-       val initial=overrides[PairKey(chosen.model,variant?.name.orEmpty())]?:variant?.initial.orEmpty()
-       val includes=siblings
-       val panelOwner=project
-       val id=generation
-       require(TrustedProjects.isProjectTrusted(panelOwner))
-       Licensing.problem()?.let{error(it)}
-       object:Task.Backgroundable(panelOwner,"Building UI themes",true){
-           val compiled=linkedMapOf<String,Map<String,ByteArray>>()
-           override fun run(indicator:ProgressIndicator){
-              val files=helpers(File(source.path),raw,includes)
-              for(label in listOf("Light","Dark")){
-                 indicator.text=label
-                 val light=label=="Light"
-                 compiled[label]=PreviewBuild.build(settings.binary(),settings.linker,themeSource(raw,light),chosen,initial,settings.canvas,files.mapValues{themeSource(it.value,light)}){indicator.checkCanceled()}
-              }
-           }
-           override fun onSuccess(){
-              if(!closed && id==generation)compareSizes(compiled)
-           }
-           override fun onThrowable(error:Throwable){if(!closed)ctx.fail(error.message.orEmpty())}
-       }.queue()
+                override fun run(indicator: ProgressIndicator) {
+                    val files = helpers(File(source.path), raw, includes)
+                    for (label in listOf("Light", "Dark")) {
+                        indicator.text = label
+                        val light = label == "Light"
+                        compiled[label] =
+                            PreviewBuild.build(
+                                settings.binary(),
+                                settings.linker,
+                                themeSource(raw, light),
+                                chosen,
+                                initial,
+                                settings.canvas,
+                                files.mapValues { themeSource(it.value, light) },
+                            ) {
+                                indicator.checkCanceled()
+                            }
+                    }
+                }
+
+                override fun onSuccess() {
+                    if (!closed && id == generation) compareSizes(compiled)
+                }
+
+                override fun onThrowable(error: Throwable) {
+                    if (!closed) ctx.fail(error.message.orEmpty())
+                }
+            }
+            .queue()
     }
 
     fun stop() {
@@ -550,7 +675,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         task?.cancel()
         task = null
         host?.close()
-        lastResources=null
+        lastResources = null
         host = null
         browser?.let { Disposer.dispose(it) }
         browser = null

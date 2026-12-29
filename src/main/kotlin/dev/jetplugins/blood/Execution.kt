@@ -86,14 +86,29 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                 executor: Executor,
                 runner: com.intellij.execution.runners.ProgramRunner<*>,
             ): ExecutionResult {
-                if(verb=="terminal"){
-                    if(!com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(project))throw ExecutionException("Trust this project before running terminal apps.")
-                    val command=project.tools().command(workingDirectory,listOf("run")+ParametersListUtil.parse(args)).withEnvironment(env).withEnvironment("TERM","xterm-256color")
-                    val process=KillableProcessHandler(PtyCommandLine(command).withConsoleMode(false).withInitialColumns(100).withInitialRows(32))
-                    val terminal=com.intellij.terminal.TerminalExecutionConsole(project,process)
+                if (verb == "terminal") {
+                    if (!com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(project))
+                        throw ExecutionException("Trust this project before running terminal apps.")
+                    val command =
+                        project
+                            .tools()
+                            .command(
+                                workingDirectory,
+                                listOf("run") + ParametersListUtil.parse(args),
+                            )
+                            .withEnvironment(env)
+                            .withEnvironment("TERM", "xterm-256color")
+                    val process =
+                        KillableProcessHandler(
+                            PtyCommandLine(command)
+                                .withConsoleMode(false)
+                                .withInitialColumns(100)
+                                .withInitialRows(32)
+                        )
+                    val terminal = com.intellij.terminal.TerminalExecutionConsole(project, process)
                     terminal.attachToProcess(process)
                     ProcessTerminatedListener.attach(process)
-                    return DefaultExecutionResult(terminal,process)
+                    return DefaultExecutionResult(terminal, process)
                 }
                 if (!tests) return super.execute(executor, runner)
                 val process = startProcess()
@@ -117,9 +132,11 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                                 ParametersListUtil.parse(args),
                         )
                         .withEnvironment(env)
-                return (if (tests) TestProcess(cmd, project) else KillableColoredProcessHandler(cmd)).also {
-                    ProcessTerminatedListener.attach(it)
-                }
+                return (if (tests) TestProcess(cmd, project)
+                    else KillableColoredProcessHandler(cmd))
+                    .also {
+                        ProcessTerminatedListener.attach(it)
+                    }
             }
         }
     }
@@ -235,11 +252,17 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
     private fun testName(element: PsiElement) =
         generateSequence(element) { it.parent }.firstNotNullOfOrNull { it.bloodTestName() }
 
-    private fun bench(element: PsiElement) = generateSequence(element) { it.parent }
-        .filterIsInstance<NameNode>().firstOrNull { it.kind=="fn" && it.name.startsWith("bench_") }?.name
+    private fun bench(element: PsiElement) =
+        generateSequence(element) { it.parent }
+            .filterIsInstance<NameNode>()
+            .firstOrNull { it.kind == "fn" && it.name.startsWith("bench_") }
+            ?.name
 
     private fun verb(element: PsiElement) =
-        if (bench(element)!=null) "bench" else if (generateSequence(element) { it.parent }.any { it.node?.elementType == T.TEST_CASE })
+        if (bench(element) != null) "bench"
+        else if (
+            generateSequence(element) { it.parent }.any { it.node?.elementType == T.TEST_CASE }
+        )
             "test"
         else "run"
 
@@ -253,7 +276,7 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
         val testName = testName(element)
         if (testName != null)
             configuration.args = ParametersListUtil.join(testFilters(listOf(testName)))
-        bench(element)?.let{configuration.args="-k "+it}
+        bench(element)?.let { configuration.args = "-k " + it }
         configuration.verb = verb(element)
         configuration.workingDirectory =
             generateSequence(file.parent) { it.parent }
@@ -276,7 +299,9 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
                         ?: e.containingFile.virtualFile?.parent)
                     ?.path &&
             configuration.args ==
-                (testName(e)?.let { ParametersListUtil.join(testFilters(listOf(it))) } ?: bench(e)?.let{"-k "+it} ?: "")
+                (testName(e)?.let { ParametersListUtil.join(testFilters(listOf(it))) }
+                    ?: bench(e)?.let { "-k " + it }
+                    ?: "")
     }
 }
 
