@@ -16,7 +16,11 @@ import java.nio.file.StandardOpenOption
 enum class ProjectKind(val label: String, val entry: String) {
     EXECUTABLE("Executable", "main.blood"),
     LIBRARY("Library", "lib.blood"),
-    WORKSPACE("Workspace", "workspace.blood");
+    WORKSPACE("Workspace", "workspace.blood"),
+    CLI("Command line","main.blood"),
+    VERIFY("Property testing","checks.blood"),
+    UI("Native UI","main.blood"),
+    HTTP("HTTP server","main.blood");
 
     override fun toString() = label
 
@@ -25,6 +29,7 @@ enum class ProjectKind(val label: String, val entry: String) {
             "Use a lowercase package name without spaces or keywords"
         }
         if (this == WORKSPACE) return mapOf(entry to "Workspace {\n    members: []\n}\n")
+        if(this!=EXECUTABLE && this!=LIBRARY)return starter(this,name)
         val manifest =
             "Package {\n    name: \"" +
                 name +
@@ -106,6 +111,10 @@ class BloodProjectStep(parent: NewProjectWizardStep) : AbstractNewProjectWizardS
                                 when (choice) {
                                     ProjectKind.EXECUTABLE -> "A runnable example and a test"
                                     ProjectKind.LIBRARY -> "A public function and a test"
+                                    ProjectKind.CLI -> "Print command-line arguments"
+                                    ProjectKind.VERIFY -> "A randomized property test with shrinking"
+                                    ProjectKind.UI -> "Native window and preview · allows UI native calls"
+                                    ProjectKind.HTTP -> "Status endpoint · grants HTTP network and file access"
                                     ProjectKind.WORKSPACE -> "An empty list of member packages"
                                 }
                         }
