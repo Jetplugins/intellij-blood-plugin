@@ -19,7 +19,7 @@ internal fun BloodContext.details(titleText:String,body:String,action:String="Cl
 internal fun packageList(data:JsonObject)=data.rows("packages").associateBy{
     it.field("name")+"    ·    "+it.field("category")+"    "+it.field("summary")
 }
-internal fun BloodContext.packages(){
+internal fun BloodContext.packages(suggestion:String?=null){
  val manifest=root.resolve("package.blood")
  val actions=listOf("Browse first-party packages","Add by name or source","Update dependencies","Remove dependency","Why is this installed?","Package information","Fetch locked dependencies")
  fun change(args:List<String>){
@@ -46,6 +46,7 @@ internal fun BloodContext.packages(){
        change(listOf("add",name)+if(kind.startsWith("Test"))listOf("--test")else emptyList())
     }
  }
+ if(suggestion!=null){add(suggestion);return}
  choose("Blood Packages · "+root.name,actions){option->
    when(actions.indexOf(option)){
      0->json("pkg","search"){data->

@@ -64,6 +64,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <fileEditorProvider implementation="dev.jetplugins.blood.UiProvider"/>
     <codeInsight.lineMarkerProvider language="Blood" implementationClass="dev.jetplugins.blood.UiMarkers"/>
     <projectConfigurable parentId="dev.jetplugins.blood.settings" id="dev.jetplugins.blood.ui" displayName="UI Previews" instance="dev.jetplugins.blood.UiPreviewSettings"/>
+    <intentionAction><className>dev.jetplugins.blood.AddDependency</className><category>Blood</category><descriptionDirectoryName>AddDependency</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
     <intentionAction><className>dev.jetplugins.blood.PreviewUi</className><category>Blood</category><descriptionDirectoryName>PreviewUi</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
     <intentionAction><className>dev.jetplugins.blood.CreateUiFixture</className><category>Blood</category><descriptionDirectoryName>CreateUiFixture</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
     <runLineMarkerContributor language="Blood" implementationClass="dev.jetplugins.blood.Gutter"/>

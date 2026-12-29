@@ -91,7 +91,7 @@ class BloodMenu:DefaultActionGroup(),DumbAware {
  init {
    add(BloodTool("Show Generated Code…",BloodContext::expandAtCaret))
    add(BloodTool("Property Tests and Replay…",BloodContext::propertyRuns))
-   add(BloodTool("Manage Packages…",BloodContext::packages))
+   add(BloodTool("Manage Packages…"){packages()})
    add(BloodTool("Migrate Compiler Version…",BloodContext::upgrade))
    add(BloodTool("Benchmarks…",BloodContext::benchmarks))
    add(BloodTool("Profile Package…",BloodContext::profile))
