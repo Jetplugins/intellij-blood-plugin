@@ -174,7 +174,7 @@ fn add(id: u64, value: str)
                 ProjectKind.VERIFY.create(dir.toPath(), "sample")
                 dir.resolve("checks.blood")
                     .appendText(
-                        "\n@derive(std.Json)\npub struct Entry { pub label: str }\n\ntest \"bound\" (seed: u64, mut t: std.Tape) { let n = t.pick(100); assert n < 2 }\n"
+                        "\n@derive(std.Json)\npub struct Entry { pub label: str }\n\ntest \"bound of values\" (seed: u64, mut t: std.Tape) { let n = t.pick(100); assert n < 2 }\n"
                     )
                 fun command(vararg args: String, expected: Int = 0): JsonObject {
                     val log = dir.resolve("out.json")
@@ -194,6 +194,9 @@ fn add(id: u64, value: str)
                 }
                 val failures = command("test", "--engine", "vm", "-k", "bound", expected = 1)
                 val replay = repros(failures, dir.path).single()
+                assertTrue(replay.reduced.contains("bound of values"))
+                val params = listOf("--replay",replay.reduced)
+                assertEquals(params,com.intellij.util.execution.ParametersListUtil.parse(com.intellij.util.execution.ParametersListUtil.join(params)))
                 assertTrue(replay.reduced.startsWith("bt1_"))
                 val trace = command("test", "--trace", "--replay", replay.reduced, expected = 1)
                 assertTrue(scheduleEvents(trace).isNotEmpty())

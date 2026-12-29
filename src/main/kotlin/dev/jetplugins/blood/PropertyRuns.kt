@@ -87,8 +87,9 @@ internal fun BloodContext.propertyRuns() {
             8 ->
                 choose("Recorded Failures", project.getUserData(recorded).orEmpty()) { r ->
                     val token = if (i == 1) r.original else r.reduced
-                    require(token.matches(Regex("""bt1_[a-zA-Z0-9_.-]+""")))
+                    require(token.startsWith("bt1_") && token.none {it.isISOControl()})
                     if (i == 8) {
+                        require(token.matches(Regex("""bt1_[a-zA-Z0-9_. -]+"""))){"Use Replay directly for names containing shell punctuation."}
                         val line =
                             com.intellij.util.execution.ParametersListUtil.join(
                                 listOf("blood", "test", "--replay", token, "--engine", "vm")
