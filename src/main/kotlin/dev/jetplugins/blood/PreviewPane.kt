@@ -535,7 +535,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                     init()
                 }
 
-                override fun createActions() = arrayOf(okAction)
+                override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
 
                 override fun createCenterPanel() =
                     JPanel(java.awt.GridLayout(1, 0, JBUI.scale(8), 0)).apply {

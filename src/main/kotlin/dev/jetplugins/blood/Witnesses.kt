@@ -60,7 +60,7 @@ internal fun BloodContext.timeline(titleText: String, steps: List<String>, summa
                 init()
             }
 
-            override fun createActions() = arrayOf(okAction)
+            override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
 
             override fun getPreferredFocusedComponent() = list
 

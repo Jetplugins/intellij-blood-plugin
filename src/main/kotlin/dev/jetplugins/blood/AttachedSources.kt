@@ -9,7 +9,7 @@ import java.io.File
 private val attached = Key.create<Map<String, VirtualFile>>("blood.packages")
 
 class AttachedSources : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project) =
+    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> =
         project
             .getUserData(attached)
             .orEmpty()

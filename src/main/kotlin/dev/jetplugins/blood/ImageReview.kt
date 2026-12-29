@@ -29,7 +29,7 @@ internal fun BloodContext.imageReview(images: List<BufferedImage>, changes: Int)
                 init()
             }
 
-            override fun createActions() = arrayOf(okAction)
+            override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
 
             override fun createCenterPanel() =
                 JBScrollPane(

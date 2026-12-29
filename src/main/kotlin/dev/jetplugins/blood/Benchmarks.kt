@@ -62,7 +62,7 @@ internal fun BloodContext.benchmarks() {
                     init()
                 }
 
-                override fun createActions() = arrayOf(okAction)
+                override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
 
                 override fun createCenterPanel() =
                     JBScrollPane(
