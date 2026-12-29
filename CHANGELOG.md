@@ -4,6 +4,14 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 2026.1.4 - 2026-12-29
+
+### Added
+
 - **Tools → Blood.** Search the installed guide, run scratch programs and documentation examples, and start command-line, UI, HTTP or property-testing projects from New Project.
 - **Property tests and verification.** Replay original and reduced failures, save a replay configuration, run a seed or a timed fuzz session, inspect VM events and step through printed verification witnesses.
 - **Code insight.** Open generated implementations from the derive gutter, compare expansions and follow compiler-reported usages. Explore borrow conflicts, review typed effect changes, inspect refinement constraints and generate code from declarations.
@@ -15,8 +23,6 @@
 ### Changed
 
 - Changing a running preview’s viewport preserves its current state. Rebuilding still resets it.
-
-### Fixed
 
 ## 2026.1.3 - 2026-12-29
 
