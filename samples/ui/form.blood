@@ -1,0 +1,28 @@
+namespace preview
+
+enum Msg { Change { event: ui.FieldChange }, Choose { item: u64 } }
+
+struct Form {
+    theme: ui.tokens.Theme = .Dark
+    name: ui.TextField = ui.TextField { value: "Harbor" }
+    mode: u64 = 0
+    edits: u64 = 0
+}
+
+fn change(move event: ui.FieldChange) -> Msg { .Change { event: move event } }
+fn choose(item: u64) -> Msg { .Choose { item } }
+
+priv fn draw(s: Form, mut v: ui.View<Msg>) {
+    v.col("form", ui.Box { gap: 8.0 }, |mut v| {
+        ui.kit.segments(mut v, "modes", ["Edit", "Read"], s.mode, 128.0, s.theme, choose)
+        ui.kit.field(mut v, "name", "Saved name", s.name, s.theme, change)
+    })
+}
+
+priv fn on(mut s: Form, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        Msg.Change { event } => { let _ = s.name.apply_change(event); s.edits += 1 }
+        Msg.Choose { item } => { s.mode = item; s.name.read_only = item == 1 }
+    }
+    cmds
+}

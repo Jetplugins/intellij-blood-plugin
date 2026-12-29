@@ -1,0 +1,24 @@
+namespace preview
+
+@derive(Copy)
+enum Msg { Add }
+
+struct Counter {
+    count: u64 = 0
+}
+
+impl ui.App<Msg> for Counter {
+    fn draw(s: Counter, mut v: ui.View<Msg>) {
+        let style = v.style(ui.Style { pad: ui.Insets.all(20.0) })
+        v.col("cart", ui.Box { gap: 16.0, style }) { mut v =>
+            v.label("Parcels: ${s.count}")
+            ui.kit.button(mut v, "add", "Add parcel",
+                ui.kit.ButtonStyle { kind: .Primary, size: .Lg },
+                .Dark, Msg.Add)
+        }
+    }
+
+    fn on(mut s: Counter, msg: Msg, mut cmds: ui.Cmds<Msg>) {
+        match msg { Msg.Add => s.count += 1 }
+    }
+}

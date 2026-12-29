@@ -1,0 +1,414 @@
+package dev.jetplugins.blood
+
+import com.intellij.icons.AllIcons
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.event.*
+import com.intellij.openapi.fileEditor.*
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.progress.*
+import com.intellij.openapi.progress.util.ProgressIndicatorBase
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.*
+import com.intellij.openapi.util.*
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.components.*
+import com.intellij.ui.jcef.*
+import com.intellij.util.ui.JBUI
+import java.awt.BorderLayout
+import java.beans.PropertyChangeListener
+import java.io.File
+import javax.swing.*
+
+internal val uiSizes = listOf("Fit", "390 × 844", "768 × 1024", "1280 × 800")
+
+class UiPane(private val project: Project, private val source: VirtualFile) :
+    UserDataHolderBase(), FileEditor {
+    private val componentPanel = JPanel(BorderLayout())
+    private val center = JPanel(BorderLayout())
+    private val idle = JBLabel("Run to interact with the Blood UI", SwingConstants.CENTER)
+    private val status = JBLabel("Select Run to start a preview")
+    private val output =
+        JBTextArea().apply {
+            isEditable = false
+            lineWrap = true
+            wrapStyleWord = true
+            rows = 5
+        }
+    private val log = JBScrollPane(output).apply { isVisible = false }
+    private val monitor = JPanel(BorderLayout())
+    private val settings = project.tools()
+    private val size =
+        ComboBox(uiSizes.toTypedArray()).apply {
+            isEditable = true
+            selectedItem = settings.viewport
+            accessibleContext.accessibleName = "Preview viewport"
+            setPrototypeDisplayValue("1280 × 1024")
+        }
+    private val variants =
+        ComboBox<UiVariant>().apply { accessibleContext.accessibleName = "Preview variant" }
+    private val run = JButton("Run", AllIcons.Actions.Execute)
+    private val stopButton = button("Stop preview", AllIcons.Actions.Suspend) { stop() }
+    private val camera = button("Save preview PNG", AllIcons.Actions.Dump) { capture() }
+    private val native =
+        button("Run package in a native window", AllIcons.Actions.RunAll) { native() }
+    private val jump = button("Go to build error", AllIcons.Actions.EditSource) { jump() }
+    private var target: UiTarget? = null
+    private var browser: JBCefBrowser? = null
+    private var host: PreviewHost? = null
+    private var task: ProgressIndicator? = null
+    private var generation = 0
+    @Volatile private var closed = false
+    private val document = FileDocumentManager.getInstance().getDocument(source)!!
+    private var updating = false
+    private var active = false
+
+    private fun button(label: String, icon: Icon, action: () -> Unit) =
+        JButton(icon).apply {
+            preferredSize = JBUI.size(31, 28)
+            minimumSize = preferredSize
+            toolTipText = label
+            accessibleContext.accessibleName = label
+            addActionListener { action() }
+        }
+
+    init {
+        run.addActionListener { start(target?.offset ?: 0) }
+        stopButton.isEnabled = false
+        camera.isEnabled = false
+        jump.isVisible = false
+        val toolbar = JPanel(BorderLayout())
+        val row = JPanel(java.awt.GridBagLayout())
+        row.border = JBUI.Borders.empty(3, 4)
+        listOf(
+                run,
+                stopButton,
+                size,
+                camera,
+                native,
+                button("UI preview settings", AllIcons.General.Settings) {
+                    ShowSettingsUtil.getInstance()
+                        .showSettingsDialog(project, UiPreviewSettings::class.java)
+                },
+            )
+            .forEach { item ->
+                row.add(
+                    item,
+                    java.awt.GridBagConstraints().apply {
+                        weightx = if (item === size) 1.0 else 0.0
+                        fill = java.awt.GridBagConstraints.HORIZONTAL
+                        insets = JBUI.insets(0, 1)
+                    },
+                )
+            }
+        size.minimumSize = JBUI.size(62, 28)
+        variants.border = JBUI.Borders.empty(0, 4, 3, 4)
+        toolbar.add(row, BorderLayout.NORTH)
+        toolbar.add(variants, BorderLayout.SOUTH)
+        variants.isVisible = false
+        variants.addActionListener {
+            if (!updating && variants.selectedItem != null) {
+                updating = true
+                try {
+                    size.selectedItem = (variants.selectedItem as UiVariant).size
+                } finally {
+                    updating = false
+                }
+                start(target?.offset ?: 0, true)
+            }
+        }
+        size.addActionListener {
+            if (!updating && active && task == null) start(target?.offset ?: 0, true)
+        }
+        componentPanel.add(toolbar, BorderLayout.NORTH)
+        componentPanel.add(center, BorderLayout.CENTER)
+        componentPanel.minimumSize = java.awt.Dimension(0, 0)
+        status.border = JBUI.Borders.empty(6, 10)
+        val footer = JPanel(BorderLayout())
+        footer.add(status)
+        footer.add(jump, BorderLayout.EAST)
+        monitor.add(log)
+        monitor.add(footer, BorderLayout.SOUTH)
+        componentPanel.add(monitor, BorderLayout.SOUTH)
+        native.isVisible = uiTargets(document.text).any { it.native }
+        empty()
+        document.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) {
+                    if (active) status.text = "Source changed · Rebuild to update"
+                }
+            },
+            this,
+        )
+        ApplicationManager.getApplication()
+            .messageBus
+            .connect(this)
+            .subscribe(
+                FileDocumentManagerListener.TOPIC,
+                object : FileDocumentManagerListener {
+                    override fun beforeDocumentSaving(doc: Document) {
+                        if (
+                            active &&
+                                settings.onSave &&
+                                (doc === document ||
+                                    FileDocumentManager.getInstance().getFile(doc)?.path ==
+                                        project.uiCatalog()?.path)
+                        )
+                            ApplicationManager.getApplication().invokeLater {
+                                if (!closed && active) start(target?.offset ?: 0)
+                            }
+                    }
+                },
+            )
+    }
+
+    private fun empty() {
+        center.removeAll()
+        idle.text = "Run to interact with the Blood UI"
+        center.add(idle)
+        center.revalidate()
+        center.repaint()
+    }
+
+    private fun problem(reason: String) {
+        status.text =
+            if (host != null) "Build failed · Showing previous preview" else "Preview unavailable"
+        size.isEnabled = true
+        idle.text = "Check the build output below"
+        output.text = reason
+        output.caretPosition = 0
+        log.isVisible = true
+        jump.isVisible = reason.contains("view.blood")
+    }
+
+    private fun jump() {
+        val line =
+            Regex("""view\.blood:(\d+)""").find(output.text)?.groupValues?.get(1)?.toIntOrNull()
+                ?: 1
+        OpenFileDescriptor(project, source, line - 1, 0).navigate(true)
+    }
+
+    private fun native() {
+        if (!TrustedProjects.isProjectTrusted(project))
+            return problem("Trust this project to run its package.")
+        val config =
+            com.intellij.execution.RunManager.getInstance(project)
+                .createConfiguration(
+                    "Blood UI · ${source.nameWithoutExtension}",
+                    RunType().configurationFactories.single(),
+                )
+        (config.configuration as BloodRun).workingDirectory =
+            generateSequence(source.parent) { it.parent }
+                .firstOrNull { it.findChild("package.blood") != null }
+                ?.path ?: source.parent.path
+        com.intellij.execution.ProgramRunnerUtil.executeConfiguration(
+            config,
+            com.intellij.execution.executors.DefaultRunExecutor.getRunExecutorInstance(),
+        )
+    }
+
+    fun start(offset: Int, keepSize: Boolean = false) {
+        if (closed) return
+        task?.cancel()
+        task = null
+        val id = ++generation
+        if (!settings.previews)
+            return problem("Enable UI previews in Settings → Blood → UI Previews.")
+        if (!TrustedProjects.isProjectTrusted(project))
+            return problem("Trust this project before running preview code.")
+        Licensing.problem()?.let {
+            return problem(it)
+        }
+        if (!JBCefApp.isSupported())
+            return problem("Use a JetBrains Runtime with JCEF or launch the native package.")
+        val text = document.text
+        val targets = uiTargets(text)
+        val chosen =
+            targets.minByOrNull { kotlin.math.abs(it.offset - offset) }
+                ?: return problem("No compatible UI entry point found.")
+        native.isVisible = chosen.native
+        val old = if (target?.model == chosen.model) variants.selectedItem as? UiVariant else null
+        target = chosen
+        val dims: kotlin.Pair<Int, Int>?
+        val initial: String
+        try {
+            updating = true
+            val catalog =
+                project
+                    .uiCatalog()
+                    ?.takeIf { it.isFile }
+                    ?.let {
+                        require(it.length() <= 256 * 1024) { "Preview catalog exceeds 256 KiB" }
+                        it.readText()
+                    }
+                    .orEmpty()
+            val choices = uiVariants(catalog, project.relativeUi(source), chosen.model)
+            variants.model = DefaultComboBoxModel(choices.toTypedArray())
+            variants.isVisible = choices.isNotEmpty()
+            choices.find { it.name == old?.name }?.let { variants.selectedItem = it }
+            val selected = variants.selectedItem as? UiVariant
+            if (!keepSize && selected != null && selected != old) size.selectedItem = selected.size
+            initial = selected?.initial.orEmpty()
+            dims = viewport(size.selectedItem.toString())
+        } catch (e: Exception) {
+            return problem(e.message ?: "Invalid preview configuration")
+        } finally {
+            updating = false
+        }
+        val stamp = document.modificationStamp
+        active = true
+        stopButton.isEnabled = true
+        run.text = "Rebuild"
+        log.isVisible = false
+        jump.isVisible = false
+        idle.text = "Compiling Blood UI…"
+        size.isEnabled = false
+        status.text = "Building ${chosen.model}…"
+        val progress = ProgressIndicatorBase()
+        task = progress
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val result = runCatching {
+                PreviewBuild.build(
+                    settings.binary(),
+                    settings.linker,
+                    text,
+                    chosen,
+                    initial,
+                    settings.canvas,
+                ) {
+                    progress.checkCanceled()
+                }
+            }
+            ApplicationManager.getApplication().invokeLater {
+                if (closed || generation != id) return@invokeLater
+                task = null
+                size.isEnabled = true
+                try {
+                    val next = PreviewHost(result.getOrThrow(), dims)
+                    val web =
+                        try {
+                            browser ?: createBrowser()
+                        } catch (e: Throwable) {
+                            next.close()
+                            throw e
+                        }
+                    host?.close()
+                    host = next
+                    web.loadURL(next.url)
+                    camera.isEnabled = true
+                    status.text =
+                        if (document.modificationStamp != stamp)
+                            "Source changed · Rebuild to update"
+                        else "Starting ${chosen.model}…"
+                } catch (e: Exception) {
+                    problem(e.message ?: "Build failed")
+                }
+            }
+        }
+    }
+
+    private fun createBrowser(): JBCefBrowser {
+        val web = JBCefBrowser()
+        browser = web
+        web.component.accessibleContext.accessibleName = "Interactive Blood preview"
+        web.jbCefClient.addDisplayHandler(
+            object : org.cef.handler.CefDisplayHandlerAdapter() {
+                override fun onTitleChange(b: org.cef.browser.CefBrowser, title: String) {
+                    if (title.startsWith("Blood /") || title.startsWith("Preview "))
+                        ApplicationManager.getApplication().invokeLater {
+                            if (
+                                !closed &&
+                                    browser === web &&
+                                    task == null &&
+                                    !status.text.startsWith("Source changed")
+                            )
+                                status.text = title
+                        }
+                }
+            },
+            web.cefBrowser,
+        )
+        center.removeAll()
+        center.add(web.component)
+        center.revalidate()
+        center.repaint()
+        return web
+    }
+
+    private fun capture() {
+        val client = browser?.cefBrowser?.devToolsClient ?: return
+        val dir = File(project.basePath ?: return)
+        val file = File(dir, "${source.nameWithoutExtension}-${System.currentTimeMillis()}.png")
+        client
+            .executeDevToolsMethod(
+                "Page.captureScreenshot",
+                "{\"format\":\"png\",\"fromSurface\":true}",
+            )
+            .orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .thenAcceptAsync { json ->
+                val bytes =
+                    java.util.Base64.getDecoder()
+                        .decode(
+                            com.google.gson.JsonParser.parseString(json)
+                                .asJsonObject["data"]
+                                .asString
+                        )
+                java.nio.file.Files.write(
+                    file.toPath(),
+                    bytes,
+                    java.nio.file.StandardOpenOption.CREATE_NEW,
+                )
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshIoFiles(listOf(file))
+            }
+            .whenComplete { _, e ->
+                ApplicationManager.getApplication().invokeLater {
+                    if (!closed)
+                        status.text =
+                            if (e == null) "Saved ${file.name}" else "Capture failed · ${e.message}"
+                }
+            }
+    }
+
+    fun stop() {
+        active = false
+        size.isEnabled = true
+        generation++
+        task?.cancel()
+        task = null
+        host?.close()
+        host = null
+        browser?.let { Disposer.dispose(it) }
+        browser = null
+        stopButton.isEnabled = false
+        camera.isEnabled = false
+        log.isVisible = false
+        jump.isVisible = false
+        status.text = "Preview stopped"
+        run.text = "Run"
+        empty()
+    }
+
+    override fun getComponent() = componentPanel
+
+    override fun getPreferredFocusedComponent() = run
+
+    override fun getName() = "Blood UI"
+
+    override fun getFile() = source
+
+    override fun setState(state: FileEditorState) {}
+
+    override fun isModified() = false
+
+    override fun isValid() = source.isValid
+
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun dispose() {
+        closed = true
+        stop()
+    }
+}

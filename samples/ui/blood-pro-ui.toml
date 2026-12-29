@@ -1,0 +1,25 @@
+version = 1
+
+[[preview]]
+name = "Delivery preferences"
+file = "preferences.blood"
+initial = "Model {}"
+size = "Fit"
+
+[[preview]]
+name = "Compact · tracking enabled"
+file = "preferences.blood"
+initial = "Model { aliases: true }"
+size = "390 × 844"
+
+[[preview]]
+name = "Release checklist"
+file = "checklist.blood"
+initial = "Model {}"
+size = "Fit"
+
+[[preview]]
+name = "Ready to ship"
+file = "checklist.blood"
+initial = "Model { done: [true, true, true, true] }"
+size = "390 × 844"

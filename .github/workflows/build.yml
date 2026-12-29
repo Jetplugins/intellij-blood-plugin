@@ -32,6 +32,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
       - run: python scripts/toolchain.py
+      - name: Prepare Blood UI runtime and LLVM 23 Wasm linker
+        run: python scripts/preview_runtime.py
       - name: Check protected plugin and test IntelliJ 2025.2
         run: ./gradlew check verifyPluginStructure
       - run: python scripts/test_lsp.py

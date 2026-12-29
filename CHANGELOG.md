@@ -1,6 +1,33 @@
 # Blood Pro Changelog
 
-## [Unreleased]
+## Unreleased
+
+### Added
+
+### Changed
+
+### Fixed
+
+## 2026.1.3 - 2026-12-29
+
+### Added
+
+- **Interactive Blood UI previews.** Click the gutter icon beside a supported view or choose **Alt+Enter → Preview Blood UI**. Interact with the running view alongside its source, or switch to a full-width preview.
+- **Preview different states and sizes.** Define initial states in `blood-pro-ui.toml`, switch between them, and try preset or custom viewport dimensions. Use the camera button to save a PNG.
+- **Rebuild while editing.** Rebuild on demand or enable rebuild on save. If compilation fails, the last working preview stays visible alongside the compiler output.
+- **Set up previews** under **Settings → Languages & Frameworks → Blood → UI Previews**. Install the matching UI sources for Blood 0.0.23 or 0.0.26 and configure `wasm-ld` from LLVM 23. Embedded previews support self-contained, single-file views and require a JetBrains Runtime with JCEF.
+
+## 2026.1.2 - 2026-12-29
+
+### Fixed
+
+- Reduce memory use in large Blood projects when highlighting code, navigating to declarations and opening completion suggestions.
+- Show suggestions faster in large namespaces, especially after typing a dot. Type part of a name to search the entire namespace.
+- Speed up highlighting in large files with repeated names and unused local variables.
+- Refresh Code Vision usage counts faster when the project has not changed.
+- Keep the Blood language server running when only formatter, debugger or lint settings change.
+
+## 2026.1.1
 
 ### Added
 

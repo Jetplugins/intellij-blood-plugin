@@ -11,6 +11,7 @@ Blood Pro combines native code analysis with diagnostics from the official Blood
   <li><b>Understand code.</b> Complete generic fields, methods and enum variants, including inside interpolated strings. See inferred types and documentation at the cursor. Follow references across files and into the installed standard library.</li>
   <li><b>Refactor across files.</b> Check for naming conflicts, find usages before deletion and preview signature changes with their callers. Extract functions with inferred parameters, return types and <code>needs</code> and <code>fails</code> clauses.</li>
   <li><b>Check and format.</b> Catch syntax errors, conflicting declarations and broken package paths. Apply quick fixes and reformat with native code style settings or an external formatter.</li>
+  <li><b>Preview Blood UI.</b> Interact with standalone views beside the editor, switch initial states and sizes, and export PNGs. Requires the matching UI sources, JCEF and wasm-ld.</li>
   <li><b>Run tests.</b> Start a program, test or property from the gutter. Jump from a failure to its source, compare expected and actual values for supported assertions and rerun failed tests.</li>
   <li><b>Debug with LLDB.</b> Set conditional breakpoints, step through calls and inspect watches with summaries for common Blood types.</li>
 </ul>
@@ -60,6 +61,11 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <programRunner implementation="dev.jetplugins.blood.BloodRunner" order="first"/>
     <configurationType implementation="dev.jetplugins.blood.RunType"/>
     <runConfigurationProducer implementation="dev.jetplugins.blood.Producer"/>
+    <fileEditorProvider implementation="dev.jetplugins.blood.UiProvider"/>
+    <codeInsight.lineMarkerProvider language="Blood" implementationClass="dev.jetplugins.blood.UiMarkers"/>
+    <projectConfigurable parentId="dev.jetplugins.blood.settings" id="dev.jetplugins.blood.ui" displayName="UI Previews" instance="dev.jetplugins.blood.UiPreviewSettings"/>
+    <intentionAction><className>dev.jetplugins.blood.PreviewUi</className><category>Blood</category><descriptionDirectoryName>PreviewUi</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
+    <intentionAction><className>dev.jetplugins.blood.CreateUiFixture</className><category>Blood</category><descriptionDirectoryName>CreateUiFixture</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
     <runLineMarkerContributor language="Blood" implementationClass="dev.jetplugins.blood.Gutter"/>
     <localInspection language="Blood" shortName="BloodManifest" displayName="Unresolved package paths and entry points" groupName="Blood" enabledByDefault="true" level="WEAK WARNING" implementationClass="dev.jetplugins.blood.ManifestInspection"/>
     <localInspection language="Blood" shortName="BloodUnusedBinding" displayName="Unused literal binding" groupName="Blood" enabledByDefault="true" level="WEAK WARNING" implementationClass="dev.jetplugins.blood.UnusedBindingInspection"/>
@@ -77,6 +83,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <languageMapping language="Blood" languageId="blood" serverId="blood-lsp"/>
  </extensions>
  <actions>
+    <action id="Blood.Preview" class="dev.jetplugins.blood.UiPreviewAction" text="Preview Blood UI"><add-to-group group-id="EditorPopupMenu" anchor="last"/></action>
     <action id="Blood.Move" class="dev.jetplugins.blood.MoveDeclaration" text="Move Blood Declaration…">
       <add-to-group group-id="RefactoringMenu" anchor="last"/>
     </action>

@@ -14,6 +14,10 @@ The Kotlin files in `vendor/bloodlines` are derived from [bloodlines 1.1.1 at f9
 
 These files retain the upstream relative paths and carry modification notices. They cover lexing, parsing, syntax trees, indexing, resolution, inference, completion, usage search, rename conflicts, safe deletion and extraction. JetPlugins moved them to a private package, adapted them to the 252 APIs and a second PSI root on Blood Pro documents, and exposed proposed edits for Blood Pro’s preview and compiler validation. No bloodlines binary or plugin registration is used.
 
+## Blood UI
+
+The samples in `samples/ui` adapt the switches, checklist and field examples from [Blood 0.0.23](https://github.com/anomalyco/blood/tree/v0.0.23). The preview builder implements the staging steps in `tools/ui-preview` in Kotlin. The optional runtime uses version-matched Blood sources, generated Wasm exports and the browser host from `pkg/ui/web/js`. The adapter specializes model names and callbacks and can force Canvas rendering. Copyright (c) 2026 Anomaly. See the [MIT license](samples/ui/LICENSE) and the matching notice in `META-INF/licenses/blood-ui/LICENSE`.
+
 ## Test data
 
 The 15 Blood examples in [src/test/testData/blood](src/test/testData/blood) are from [the Blood Language test corpus](https://github.com/jonnyzzz/ij-blood/tree/6299532beac3d8f4848469e8bd8ad95b066445dad632235e4e6dfb0ccf900c5c/src/test/testData/blood). Copyright (c) 2026 Anomaly. The [MIT license](src/test/testData/blood/LICENSE) accompanies these files. They are excluded from the plugin.

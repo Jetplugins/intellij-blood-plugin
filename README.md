@@ -18,6 +18,19 @@ Compare the four Blood plugins [in tables](docs/comparison.md) or [without table
 
 Use **File → New → Project → Blood** to start an executable, a library or an empty workspace without downloading a compiler. The generator checks for existing files before writing a starter.
 
+## Preview a Blood UI
+
+1. Use IntelliJ IDEA 2025.2 or newer with the bundled JetBrains Runtime and JCEF. Open [samples/ui](samples/ui) as a trusted project. Each sample is a standalone view.
+2. Choose a Blood 0.0.23 or 0.0.26 compiler in **Settings → Languages & Frameworks → Blood**. Under **UI Previews**, install the matching sources from GitHub. The plugin verifies the download. Install LLVM 23 LLD and select its `wasm-ld` executable there if it is outside PATH.
+3. Open `checklist.blood` and click the preview gutter icon on `draw`. Alternatively use **Alt+Enter → Preview Blood UI** or the editor context menu. Toggle **Docs reviewed** to enable the sample button. The example only updates its local state.
+4. Choose **Fit** or a viewport size, or enter custom dimensions such as `414 × 896`. Use the camera to export the visible preview as a PNG in the project root. **Rebuild** applies edits and resets state. Rebuild on save is optional. A compiler failure leaves the previous view running. **Stop** releases the browser and server.
+
+The split editor runs the real Blood view with Blood's Wasm browser host. It uses WebGPU with a Canvas 2D fallback. You can force Canvas 2D in settings. Fonts and desktop services can differ from a native window. The native launch button runs the original package when the view file includes a desktop `main` calling `ui.run` or `ui.app.run`.
+
+The adapter stages a single self-contained source file, its Blood UI dependencies and a generated wrapper. Use a default-constructible `ui.App<Msg>` model or compatible `draw` and `on` functions like [preferences.blood](samples/ui/preferences.blood). Keep platform services, custom packages and secondary files out of the preview view. For custom state use **Alt+Enter → Create Blood UI Preview** and edit the initializer. Save the catalog before rebuilding.
+
+The [sample catalog](samples/ui/blood-pro-ui.toml) shows the supported TOML subset. Use `version = 1`, then one `[[preview]]` entry per variant with a name, a project-relative file path and optional model, initial expression and size. Use single-line double-quoted values without embedded quotes. The initializer is Blood code and runs as part of the preview. No JavaScript package manager or project build script is required.
+
 ## Edit and navigate
 
 - Use **New → Blood File** to inherit a nearby namespace or fall back to the package name. Press Enter after a `///` comment to continue the documentation. Quick Documentation renders emphasis, code spans, headings, lists and fenced blocks.

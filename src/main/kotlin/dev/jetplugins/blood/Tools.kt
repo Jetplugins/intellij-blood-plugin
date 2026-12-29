@@ -48,6 +48,11 @@ class Settings : PersistentStateComponent<Settings> {
     var serverArgs = ""
     var adapter = ""
     var summaries = true
+    var previews = true
+    var onSave = false
+    var canvas = false
+    var linker = ""
+    var viewport = "Fit"
     var external = false
     var formatter = ""
     var formatArgs = ""
