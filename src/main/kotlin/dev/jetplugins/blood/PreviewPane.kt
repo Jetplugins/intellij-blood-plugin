@@ -96,6 +96,8 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         extras["Pause animation"]={setPaused(true)}
         extras["Resume animation"]={setPaused(false)}
         extras["Compare viewport sizes…"]={compareSizes()}
+        extras["Save visual baseline"]={compareImage(true)}
+        extras["Compare to baseline…"]={compareImage(false)}
         extras["Include sibling files…"]={
            ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
               siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
@@ -467,6 +469,36 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
              }
           }
        }.show()
+    }
+
+
+    private fun compareImage(save:Boolean){
+       val web=browser?:error("Start the preview first.")
+       val id=java.util.UUID.nameUUIDFromBytes((project.relativeUi(source)+"|"+variants.selectedItem+"|"+size.selectedItem).toByteArray())
+       val file=File(com.intellij.openapi.application.PathManager.getSystemPath(),"blood/screens/${project.locationHash}/$id.png")
+       if(save && file.exists() && !ctx.confirm("Replace the reference for this variant and viewport?","Replace"))return
+       if(!save && !file.exists())error("Save a baseline for this variant and size first.")
+       web.cefBrowser.devToolsClient.executeDevToolsMethod("Page.captureScreenshot","""{"format":"png","fromSurface":true}""").thenApplyAsync{response->
+          val bytes=java.util.Base64.getDecoder().decode(com.google.gson.JsonParser.parseString(response).asJsonObject.field("data"))
+          if(save){
+             file.parentFile.mkdirs()
+             file.writeBytes(bytes)
+             null
+          }else{
+             val current=javax.imageio.ImageIO.read(bytes.inputStream())
+             val reference=javax.imageio.ImageIO.read(file)
+             val (count,mask)=pixelChanges(reference,current)
+             listOf(reference,current,mask) to count
+          }
+       }.whenComplete{result,error->
+           ApplicationManager.getApplication().invokeLater {
+               if(!closed && browser===web)when{
+                  error!=null->ctx.fail(error.message.orEmpty())
+                  result==null->status.text="Reference saved"
+                  else->ctx.imageReview(result.first,result.second)
+               }
+           }
+       }
     }
 
     fun stop() {
