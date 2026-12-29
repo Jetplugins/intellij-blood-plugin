@@ -2,11 +2,15 @@
 
 Blood Pro brings code completion, cross-file refactoring, testing and LLDB debugging to Blood projects in IntelliJ IDEA. Its native parser and type inference work without a compiler. Connect the [Blood](https://blood-lang.org/) toolchain for live diagnostics, standard library navigation and compiler checks on selected refactorings.
 
-This Kotlin development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23. It requires Red Hat LSP4IJ.
+This Kotlin development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23 or 0.0.26. It requires Red Hat LSP4IJ.
 
 ![Blood completion in IntelliJ IDEA](docs/screenshots/completion.png)
 
 Compare the four Blood plugins [in tables](docs/comparison.md) or [without tables](docs/comparison-no-tables.md). See the [repository checks](docs/comparison.md#repository-checks) for validation details.
+
+## Tools → Blood
+
+Use [the workflow guide](docs/workflows.md) to explore generated code, replay property failures, inspect verification witnesses, manage packages and compare benchmarks. The guide covers compiler versions, native dependencies and limits.
 
 ## Try the sample
 
@@ -23,11 +27,11 @@ Use **File → New → Project → Blood** to start an executable, a library or 
 1. Use IntelliJ IDEA 2025.2 or newer with the bundled JetBrains Runtime and JCEF. Open [samples/ui](samples/ui) as a trusted project. Each sample is a standalone view.
 2. Choose a Blood 0.0.23 or 0.0.26 compiler in **Settings → Languages & Frameworks → Blood**. Under **UI Previews**, install the matching sources from GitHub. The plugin verifies the download. Install LLVM 23 LLD and select its `wasm-ld` executable there if it is outside PATH.
 3. Open `checklist.blood` and click the preview gutter icon on `draw`. Alternatively use **Alt+Enter → Preview Blood UI** or the editor context menu. Toggle **Docs reviewed** to enable the sample button. The example only updates its local state.
-4. Choose **Fit** or a viewport size, or enter custom dimensions such as `414 × 896`. Use the camera to export the visible preview as a PNG in the project root. **Rebuild** applies edits and resets state. Rebuild on save is optional. A compiler failure leaves the previous view running. **Stop** releases the browser and server.
+4. Choose **Fit** or a viewport size, or enter custom dimensions such as `414 × 896`. Use the camera to export the visible preview as a PNG in the project root. **Rebuild** applies edits and resets state. Resize the running view without rebuilding. Open **Preview tools** beside the camera for visual comparisons, accessible controls and helper files. Rebuild on save is optional. A compiler failure leaves the previous view running. **Stop** releases the browser and server.
 
 The split editor runs the real Blood view with Blood's Wasm browser host. It uses WebGPU with a Canvas 2D fallback. You can force Canvas 2D in settings. Fonts and desktop services can differ from a native window. The native launch button runs the original package when the view file includes a desktop `main` calling `ui.run` or `ui.app.run`.
 
-The adapter stages a single self-contained source file, its Blood UI dependencies and a generated wrapper. Use a default-constructible `ui.App<Msg>` model or compatible `draw` and `on` functions like [preferences.blood](samples/ui/preferences.blood). Keep platform services, custom packages and secondary files out of the preview view. For custom state use **Alt+Enter → Create Blood UI Preview** and edit the initializer. Save the catalog before rebuilding.
+The adapter stages the selected view, optional saved sibling files, its Blood UI dependencies and a generated wrapper. Use a default-constructible `ui.App<Msg>` model or compatible `draw` and `on` functions like [preferences.blood](samples/ui/preferences.blood). Helper files must share the namespace. Keep platform services and custom packages out of the preview view. For custom state use **Alt+Enter → Create Blood UI Preview** and edit the initializer. Save the catalog before rebuilding.
 
 The [sample catalog](samples/ui/blood-pro-ui.toml) shows the supported TOML subset. Use `version = 1`, then one `[[preview]]` entry per variant with a name, a project-relative file path and optional model, initial expression and size. Use single-line double-quoted values without embedded quotes. The initializer is Blood code and runs as part of the preview. No JavaScript package manager or project build script is required.
 

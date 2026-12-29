@@ -11,13 +11,14 @@ Blood Pro combines native code analysis with diagnostics from the official Blood
   <li><b>Understand code.</b> Complete generic fields, methods and enum variants, including inside interpolated strings. See inferred types and documentation at the cursor. Follow references across files and into the installed standard library.</li>
   <li><b>Refactor across files.</b> Check for naming conflicts, find usages before deletion and preview signature changes with their callers. Extract functions with inferred parameters, return types and <code>needs</code> and <code>fails</code> clauses.</li>
   <li><b>Check and format.</b> Catch syntax errors, conflicting declarations and broken package paths. Apply quick fixes and reformat with native code style settings or an external formatter.</li>
-  <li><b>Preview Blood UI.</b> Interact with standalone views beside the editor, switch initial states and sizes, and export PNGs. Requires the matching UI sources, JCEF and wasm-ld.</li>
+  <li><b>Explore Blood programs.</b> Inspect generated implementations, trace property failures and review compiler migrations. Use Tools &gt; Blood for package management, benchmarks, profiling and more.</li>
+  <li><b>Preview Blood UI.</b> Interact with views beside the editor, inspect accessible controls, compare viewports and review screenshot changes. Requires the matching UI sources, JCEF and wasm-ld.</li>
   <li><b>Run tests.</b> Start a program, test or property from the gutter. Jump from a failure to its source, compare expected and actual values for supported assertions and rerun failed tests.</li>
   <li><b>Debug with LLDB.</b> Set conditional breakpoints, step through calls and inspect watches with summaries for common Blood types.</li>
 </ul>
 
 <p><b>Getting started</b></p>
-<p>This development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23. It requires Red Hat LSP4IJ.
+<p>This development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23 or 0.0.26. Package search requires 0.0.26. It requires Red Hat LSP4IJ.
 Native editing works without the compiler. In a trusted project, open <b>Settings &gt; Languages &amp; Frameworks &gt; Blood</b>
 to configure the compiler and language server. Debugging also requires <code>lldb-dap</code>.</p>
  ]]></description>

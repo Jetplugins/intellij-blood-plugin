@@ -4,7 +4,17 @@
 
 ### Added
 
+- **Tools → Blood.** Search the installed guide, run scratch programs and documentation examples, and start command-line, UI, HTTP or property-testing projects from New Project.
+- **Property tests and verification.** Replay original and reduced failures, save a replay configuration, run a seed or a timed fuzz session, inspect VM events and step through printed verification witnesses.
+- **Code insight.** Open generated implementations from the derive gutter, compare expansions and follow compiler-reported usages. Explore borrow conflicts, review typed effect changes, inspect refinement constraints and generate code from declarations.
+- **Packages and upgrades.** Browse the offline package catalog on Blood 0.0.26, review dependency edits and capabilities, attach cached sources and inspect compiler migration diffs before applying supported changes.
+- **UI preview tools.** Browse components, include sibling files, edit initial state, compare viewport sizes and palettes, inspect accessible controls and compare screenshots with a local baseline.
+- **Performance.** Run benchmarks from the gutter, save and compare baselines, inspect assembly and open profiling, incremental compilation and test reuse reports.
+- **Application development.** Generate HTTP requests and OpenAPI skeletons, review route parameters, launch terminal applications, build WebAssembly modules and generate C headers. Some actions require additional local tools.
+
 ### Changed
+
+- Changing a running preview’s viewport preserves its current state. Rebuilding still resets it.
 
 ### Fixed
 
