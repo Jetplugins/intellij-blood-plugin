@@ -44,7 +44,7 @@ internal fun BloodContext.propertyRuns(){
         require(token.matches(Regex("""bt1_[^\s\u0000]+""")))
         if(i==3){
           val config=com.intellij.execution.RunManager.getInstance(project)
-          val entry=config.createConfiguration(config.suggestUniqueName("Replay "+r.test),com.intellij.execution.configurations.ConfigurationTypeUtil.findConfigurationType(RunType::class.java).configurationFactories.first())
+          val entry=config.createConfiguration("Replay "+r.test+" "+(config.allSettings.size+1),com.intellij.execution.configurations.ConfigurationTypeUtil.findConfigurationType(RunType::class.java).configurationFactories.first())
           (entry.configuration as BloodRun).apply{workingDirectory=r.cwd;verb="test";args=com.intellij.util.execution.ParametersListUtil.join(listOf("--engine","vm","--replay",token))}
           config.addConfiguration(entry)
           config.selectedConfiguration=entry
