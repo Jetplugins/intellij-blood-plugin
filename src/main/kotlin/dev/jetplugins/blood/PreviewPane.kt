@@ -54,6 +54,8 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     private val native =
         button("Run package in a native window", AllIcons.Actions.RunAll) { native() }
     private val jump = button("Go to build error", AllIcons.Actions.EditSource) { jump() }
+    private val overrides=mutableMapOf<PairKey,String>()
+    private data class PairKey(val model:String,val variant:String)
     private var siblings=listOf<String>()
     private val extras=linkedMapOf<String,()->Unit>()
     private val ctx=BloodContext(project,null,source)
@@ -80,6 +82,15 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         }
 
     init {
+        extras["Edit initial state…"]={
+            val t=target?:error("Start the preview first.")
+            val variant=variants.selectedItem as? UiVariant
+            val key=PairKey(t.model,variant?.name.orEmpty())
+            ctx.ask("Initial model expression · clear to restore the catalog",overrides[key]?:variant?.initial?.ifBlank{null}?:t.model+" {}")?.let{initial->
+              if(initial.isBlank())overrides.remove(key) else overrides[key]=initial
+              start(t.offset,true)
+            }
+        }
         extras["Include sibling files…"]={
            ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
               siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
@@ -262,7 +273,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
             choices.find { it.name == old?.name }?.let { variants.selectedItem = it }
             val selected = variants.selectedItem as? UiVariant
             if (!keepSize && selected != null && selected != old) size.selectedItem = selected.size
-            initial = selected?.initial.orEmpty()
+            initial = overrides[PairKey(chosen.model,selected?.name.orEmpty())]?:selected?.initial.orEmpty()
             dims = viewport(size.selectedItem.toString())
         } catch (e: Exception) {
             return problem(e.message ?: "Invalid preview configuration")
