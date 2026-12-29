@@ -9,7 +9,7 @@ class WorkflowEditorTest : BasePlatformTestCase() {
         val tools = ActionManager.getInstance().getAction("Blood.Tools") as ActionGroup
         val children = tools.getChildren(null)
         assertEquals(7, children.size)
-        assertEquals(22, children.sumOf { if (it is ActionGroup) it.getChildren(null).size else 1 })
+        assertEquals(23, children.sumOf { if (it is ActionGroup) it.getChildren(null).size else 1 })
     }
 
     fun testDerive() {

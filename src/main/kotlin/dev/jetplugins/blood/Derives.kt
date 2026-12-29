@@ -85,3 +85,15 @@ class DeriveMarkers : LineMarkerProvider, DumbAware {
             }
     }
 }
+
+internal fun BloodContext.compilerUsages() {
+    val symbol=ask("Qualified symbol, including generated bindings",word)?.takeIf{it.matches(Regex("""[\w.]+"""))}?:return
+    json("show","--callers","--kind","all",symbol){data->
+        val list=data.rows("callers").mapNotNull{row->
+            val line=row.field("line").toIntOrNull()?:return@mapNotNull null
+            BloodLocation(row.field("file"),line,1,row.field("name")+" · "+row.field("kind"))
+        }
+        if(list.isEmpty())details("Compiler Usages","No source callers reported for $symbol.")
+        else choose("Compiler usages of $symbol",list){goto(it.path,it.line)}
+    }
+}
