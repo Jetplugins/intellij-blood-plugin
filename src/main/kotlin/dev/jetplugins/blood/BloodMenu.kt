@@ -95,6 +95,7 @@ class BloodMenu:DefaultActionGroup(),DumbAware {
    add(BloodTool("Migrate Compiler Version…",BloodContext::upgrade))
    add(BloodTool("Benchmarks…",BloodContext::benchmarks))
    add(BloodTool("Profile Package…",BloodContext::profile))
+   add(BloodTool("Inspect Assembly…",BloodContext::assembly))
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT
