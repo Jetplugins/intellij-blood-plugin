@@ -16,7 +16,7 @@ internal data class Route(val method:String,val path:String,val name:String,val 
 }
 internal fun routes(text:String):List<Route>{
  val code=uiCode(text)
- return Regex("""@http\.(get|head|post|put|patch|delete|options)\s*\(\s*path\s*:\s*"(/[^"\r\n]*)"[^)]*\)\s*(?:pub\s+)?fn\s+(\w+)\s*\(([^()]*)\)""").findAll(text).filter{code[it.range.first]=='@'}.map{m->
+ return Regex("""@http\.(get|head|post|put|patch|delete|options)\s*\(\s*path\s*:\s*"(/[^"\r\n]*)"[^)]*\)\s*(?:@http\.\w+\([^)]*\)\s*)*(?:pub\s+)?fn\s+(\w+)\s*\(([^()]*)\)""").findAll(text).filter{code[it.range.first]=='@'}.map{m->
     Route(m.groupValues[1].uppercase(),m.groupValues[2],m.groupValues[3],m.groups[3]!!.range.first,m.groups[2]!!.range.first,m.groups[4]!!.range)
  }.toList()
 }
