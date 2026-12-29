@@ -98,6 +98,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         extras["Compare viewport sizes…"]={compareSizes()}
         extras["Save visual baseline"]={compareImage(true)}
         extras["Compare to baseline…"]={compareImage(false)}
+        extras["Compare light and dark themes…"]={themes()}
         extras["Include sibling files…"]={
            ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
               siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
@@ -449,15 +450,15 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     }
 
 
-    private fun compareSizes(){
+    private fun compareSizes(themes:Map<String,Map<String,ByteArray>>?=null){
        val data=lastResources?:error("Start a preview first.")
        object:DialogWrapper(project){
-          init{title="Responsive Preview"; init()}
+          init{title=if(themes==null)"Responsive Preview" else "Theme Comparison"; init()}
           override fun createActions()=arrayOf(okAction)
           override fun createCenterPanel()=JPanel(java.awt.GridLayout(1,0,JBUI.scale(8),0)).apply{
              preferredSize=JBUI.size(1050,580)
-             for(label in uiSizes.drop(1)){
-                val server=PreviewHost(data,viewport(label))
+             for(label in themes?.keys?:uiSizes.drop(1)){
+                val server=PreviewHost(themes?.get(label)?:data,if(themes==null)viewport(label)else null)
                 Disposer.register(disposable,com.intellij.openapi.Disposable{server.close()})
                 val web=JBCefBrowser()
                 Disposer.register(disposable,web)
@@ -499,6 +500,35 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                }
            }
        }
+    }
+
+
+    private fun themes(){
+       val chosen=target?:error("Start the preview first.")
+       val raw=document.text
+       require(themeSource(raw,true)!=themeSource(raw,false)){"This view does not use ui.Theme.light() or ui.Theme.dark()."}
+       val variant=variants.selectedItem as? UiVariant
+       val initial=overrides[PairKey(chosen.model,variant?.name.orEmpty())]?:variant?.initial.orEmpty()
+       val includes=siblings
+       val panelOwner=project
+       val id=generation
+       require(TrustedProjects.isProjectTrusted(panelOwner))
+       Licensing.problem()?.let{error(it)}
+       object:Task.Backgroundable(panelOwner,"Building UI themes",true){
+           val compiled=linkedMapOf<String,Map<String,ByteArray>>()
+           override fun run(indicator:ProgressIndicator){
+              val files=helpers(File(source.path),raw,includes)
+              for(label in listOf("Light","Dark")){
+                 indicator.text=label
+                 val light=label=="Light"
+                 compiled[label]=PreviewBuild.build(settings.binary(),settings.linker,themeSource(raw,light),chosen,initial,settings.canvas,files.mapValues{themeSource(it.value,light)}){indicator.checkCanceled()}
+              }
+           }
+           override fun onSuccess(){
+              if(!closed && id==generation)compareSizes(compiled)
+           }
+           override fun onThrowable(error:Throwable){if(!closed)ctx.fail(error.message.orEmpty())}
+       }.queue()
     }
 
     fun stop() {
