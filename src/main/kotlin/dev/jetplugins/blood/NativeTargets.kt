@@ -40,3 +40,37 @@ internal fun BloodContext.external(binary:File,args:List<String>){
     override fun onSuccess(){if(!owner.isDisposed)show(binary.name+".txt",result)}
  }.queue()
 }
+
+internal fun BloodContext.ffi(){
+ choose("C Interoperability",listOf("Generate C header","Locate external symbol","Browse exported functions")){action->
+    when(action){
+       "Generate C header"->{
+          val dir=Files.createTempDirectory("blood-headers").toFile()
+          val header=dir.resolve("exports.h")
+          cli(listOf("build","--emit","cdylib","--emit-header",header.path,"-o",dir.resolve("exports.bin").path)){
+             show("exports.h",header.readText())
+          }
+       }
+       "Locate external symbol"->{
+          val name=ask("C function or type",word)?.takeIf{it.matches(Regex("""\w+"""))}?:return@choose
+          val owner=project
+          com.intellij.openapi.application.ReadAction.nonBlocking<List<BloodLocation>>{
+             listOf("h","c","hpp").flatMap{ext->
+                com.intellij.psi.search.FilenameIndex.getAllFilesByExt(owner,ext,com.intellij.psi.search.GlobalSearchScope.projectScope(owner))
+             }.asSequence().filter{it.length<1000000}.flatMap{vf->
+                 val re=Regex("""\b$name\b""")
+                 com.intellij.openapi.vfs.VfsUtilCore.loadText(vf).lineSequence().mapIndexedNotNull{i,line->
+                    re.find(line)?.let{BloodLocation(vf.path,i+1,it.range.first+1,line.trim().take(100))}
+                 }
+             }.take(300).toList()
+          }.inSmartMode(owner).expireWith(owner).finishOnUiThread(com.intellij.openapi.application.ModalityState.defaultModalityState()){rows->
+             choose("C symbol · $name",rows){goto(it.path,it.line,it.column)}
+          }.submit(com.intellij.util.concurrency.AppExecutorUtil.getAppExecutorService())
+       }
+       else->{
+          val names=Regex("""@export(?:\([^)]*\))?\s+(?:pub\s+)?fn\s+(\w+)""").findAll(uiCode(text)).associate{it.groupValues[1] to it.range.first}
+          choose("Exported functions",names.keys.toList()){editor?.caretModel?.moveToOffset(names.getValue(it))}
+       }
+    }
+ }
+}
