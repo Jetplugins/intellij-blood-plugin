@@ -164,6 +164,23 @@ fn add(id: u64, value: str)
         assertEquals(input, themeSource(input, false))
     }
 
+    fun testProfileCommands() {
+        val entry =
+            profileEntry(
+                "// entry: \"fake.main\"\n" +
+                    ProjectKind.CLI.files("demo").getValue("package.blood")
+            )
+        assertEquals("demo.main", entry)
+        assertEquals(
+            listOf("profile", "demo.main", "--sample", "--lines"),
+            profileArgs(entry, "--lines"),
+        )
+        assertEquals(
+            listOf("profile", "demo.main", "--asm", "--fn", "main", "--limit", "10"),
+            profileArgs(entry, "--asm", "main"),
+        )
+    }
+
     fun testLiveTools() {
         val compilers =
             listOfNotNull(detect().takeIf { it.isNotBlank() }, System.getenv("BLOOD_UI_26"))
