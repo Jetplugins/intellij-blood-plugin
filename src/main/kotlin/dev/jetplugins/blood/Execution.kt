@@ -224,8 +224,11 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
     private fun testName(element: PsiElement) =
         generateSequence(element) { it.parent }.firstNotNullOfOrNull { it.bloodTestName() }
 
+    private fun bench(element: PsiElement) = generateSequence(element) { it.parent }
+        .filterIsInstance<NameNode>().firstOrNull { it.kind=="fn" && it.name.startsWith("bench_") }?.name
+
     private fun verb(element: PsiElement) =
-        if (generateSequence(element) { it.parent }.any { it.node?.elementType == T.TEST_CASE })
+        if (bench(element)!=null) "bench" else if (generateSequence(element) { it.parent }.any { it.node?.elementType == T.TEST_CASE })
             "test"
         else "run"
 
@@ -239,6 +242,7 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
         val testName = testName(element)
         if (testName != null)
             configuration.args = ParametersListUtil.join(testFilters(listOf(testName)))
+        bench(element)?.let{configuration.args="-k "+it}
         configuration.verb = verb(element)
         configuration.workingDirectory =
             generateSequence(file.parent) { it.parent }
@@ -261,7 +265,7 @@ class Producer : LazyRunConfigurationProducer<BloodRun>() {
                         ?: e.containingFile.virtualFile?.parent)
                     ?.path &&
             configuration.args ==
-                (testName(e)?.let { ParametersListUtil.join(testFilters(listOf(it))) } ?: "")
+                (testName(e)?.let { ParametersListUtil.join(testFilters(listOf(it))) } ?: bench(e)?.let{"-k "+it} ?: "")
     }
 }
 
@@ -269,7 +273,7 @@ class Gutter : RunLineMarkerContributor() {
     override fun getInfo(element: PsiElement): Info? {
         if (
             element.node.elementType !in setOf(T.TEST, T.PROP) &&
-                !(element.text == "main" &&
+                !((element.text == "main" || element.text.startsWith("bench_")) &&
                     element.firstChild == null &&
                     (element.parent as? NameNode)?.kind == "fn")
         )

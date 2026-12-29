@@ -93,6 +93,7 @@ class BloodMenu:DefaultActionGroup(),DumbAware {
    add(BloodTool("Property Tests and Replay…",BloodContext::propertyRuns))
    add(BloodTool("Manage Packages…",BloodContext::packages))
    add(BloodTool("Migrate Compiler Version…",BloodContext::upgrade))
+   add(BloodTool("Benchmarks…",BloodContext::benchmarks))
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT
