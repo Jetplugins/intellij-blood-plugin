@@ -89,27 +89,37 @@ internal class BloodTool(label:String,private val command:BloodCommand):DumbAwar
 }
 class BloodMenu:DefaultActionGroup(),DumbAware {
  init {
+   add(BloodTool("Scratch Files and Examples…",BloodContext::playground))
+   add(DefaultActionGroup("Code",true).apply {
+   add(BloodTool("Generate Blood Code…",BloodContext::generate))
    add(BloodTool("Show Generated Code…",BloodContext::expandAtCaret))
-   add(BloodTool("Property Tests and Replay…",BloodContext::propertyRuns))
-   add(BloodTool("Manage Packages…"){packages()})
-   add(BloodTool("Migrate Compiler Version…",BloodContext::upgrade))
-   add(BloodTool("Benchmarks…",BloodContext::benchmarks))
-   add(BloodTool("Profile Package…",BloodContext::profile))
-   add(BloodTool("Inspect Assembly…",BloodContext::assembly))
-   add(BloodTool("Compilation and Test Impact…",BloodContext::impact))
    add(BloodTool("Ownership and Borrows…",BloodContext::ownership))
    add(BloodTool("Typed Effects…",BloodContext::effects))
    add(BloodTool("Refinement Constraints…",BloodContext::refinements))
-   add(BloodTool("UI Component Gallery…",BloodContext::gallery))
+   })
+   add(DefaultActionGroup("Testing",true).apply {
+   add(BloodTool("Property Tests and Replay…",BloodContext::propertyRuns))
    add(BloodTool("Verification Explorer…",BloodContext::verification))
    add(BloodTool("VM Execution Timeline…",BloodContext::concurrency))
+   add(BloodTool("Compilation and Test Impact…",BloodContext::impact))
+   })
+   add(DefaultActionGroup("Projects",true).apply {
+   add(BloodTool("Manage Packages…"){packages()})
    add(BloodTool("Dependencies and Capabilities…",BloodContext::dependencies))
-   add(BloodTool("Scratch Files and Examples…",BloodContext::playground))
-   add(BloodTool("WebAssembly…",BloodContext::wasm))
-   add(BloodTool("C Interoperability…",BloodContext::ffi))
+   add(BloodTool("Migrate Compiler Version…",BloodContext::upgrade))
+   })
+   add(DefaultActionGroup("Performance",true).apply {
+   add(BloodTool("Benchmarks…",BloodContext::benchmarks))
+   add(BloodTool("Profile Package…",BloodContext::profile))
+   add(BloodTool("Inspect Assembly…",BloodContext::assembly))
+   })
+   add(DefaultActionGroup("Applications",true).apply {
+   add(BloodTool("UI Component Gallery…",BloodContext::gallery))
    add(BloodTool("HTTP Services…",BloodContext::http))
    add(BloodTool("Run Terminal UI",BloodContext::terminal))
-   add(BloodTool("Generate Blood Code…",BloodContext::generate))
+   add(BloodTool("WebAssembly…",BloodContext::wasm))
+   add(BloodTool("C Interoperability…",BloodContext::ffi))
+   })
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT

@@ -21,6 +21,6 @@ internal fun BloodContext.assembly(){
      project.putUserData(asmHistory,key to output)
      val compare=old!=null && confirm("Compare against previous assembly? Cancel to see the source instead.","Compare")
      val c=DiffContentFactory.getInstance()
-     DiffManager.getInstance().showDiff(project,SimpleDiffRequest(symbol,if(compare)c.create(old!!)else c.create(project,source,BloodFileType),c.create(output),if(compare)"Previous"else "Source","Assembly"))
+     DiffManager.getInstance().showDiff(project,SimpleDiffRequest(symbol,if(compare)c.create(old)else c.create(project,source,BloodFileType),c.create(output),if(compare)"Previous"else "Source","Assembly"))
   }
 }
