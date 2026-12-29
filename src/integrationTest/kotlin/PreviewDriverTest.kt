@@ -142,6 +142,18 @@ class PreviewDriverTest {
                     check(!images[0].contentEquals(images[1])) {
                         "Click did not change preview pixels"
                     }
+                    x("//div[@accessiblename='Preview tools']").click()
+                    Thread.sleep(750)
+                    capture("tools")
+                    @Suppress("OPT_IN_USAGE")
+                    keyboard {
+                        key(java.awt.event.KeyEvent.VK_HOME)
+                        repeat(5) { key(java.awt.event.KeyEvent.VK_DOWN) }
+                        key(java.awt.event.KeyEvent.VK_ENTER)
+                    }
+                    waitFor("A visual baseline is saved", 15.seconds) {
+                        x("//div[@accessiblename='Reference saved']").present()
+                    }
                     // A bad fixture must leave the interactive canvas available.
                     val catalog = root.resolve("blood-pro-ui.toml")
                     val original = Files.readString(catalog)
