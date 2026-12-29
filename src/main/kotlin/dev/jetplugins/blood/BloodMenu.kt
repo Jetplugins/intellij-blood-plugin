@@ -89,6 +89,7 @@ internal class BloodTool(label:String,private val command:BloodCommand):DumbAwar
 }
 class BloodMenu:DefaultActionGroup(),DumbAware {
  init {
+   add(BloodTool("Show Generated Code…",BloodContext::expandAtCaret))
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT
