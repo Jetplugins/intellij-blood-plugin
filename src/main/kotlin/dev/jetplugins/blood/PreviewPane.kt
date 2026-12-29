@@ -91,6 +91,9 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
               start(t.offset,true)
             }
         }
+        extras["Inspect layout and accessibility…"]={inspect()}
+        extras["Pause animation"]={setPaused(true)}
+        extras["Resume animation"]={setPaused(false)}
         extras["Include sibling files…"]={
            ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
               siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
@@ -394,6 +397,50 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                             if (e == null) "Saved ${file.name}" else "Capture failed · ${e.message}"
                 }
             }
+    }
+
+
+    private fun setPaused(paused:Boolean){
+       val client=browser?.cefBrowser?.devToolsClient?:error("Start the preview first.")
+       client.executeDevToolsMethod("Emulation.setVirtualTimePolicy",if(paused)"""{"policy":"pause"}""" else """{"policy":"advance"}""")
+       status.text=if(paused)"Preview clock paused" else "Preview clock resumed"
+    }
+
+    private fun inspect(){
+       val web=browser?:error("Start the preview first.")
+       val expression="""JSON.stringify(Array.from(document.querySelectorAll('#access [data-id],#access-overlay [data-id]')).slice(0,500).map(e=>{
+           const r=e.getBoundingClientRect();
+           return {id:e.dataset.id, role:e.getAttribute('role')||e.localName, label:e.getAttribute('aria-label')||e.textContent||'',bounds:[r.x,r.y,r.width,r.height].map(Math.round).join(' '),tab:e.tabIndex,disabled:e.disabled||e.getAttribute('aria-disabled')==='true'};
+       }))"""
+       val payload=com.google.gson.Gson().toJson(mapOf("expression" to expression,"returnByValue" to true))
+       web.cefBrowser.devToolsClient.executeDevToolsMethod("Runtime.evaluate",payload).whenComplete{result,ex->
+          ApplicationManager.getApplication().invokeLater {
+            if(closed || web!==browser)return@invokeLater
+            ctx.safe{
+              if(ex!=null)error(ex.message.orEmpty())
+              val raw=com.google.gson.JsonParser.parseString(result).asJsonObject.getAsJsonObject("result").field("value")
+              val list=com.google.gson.JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
+              val rows=list.associateBy{n->
+                 n.field("label").ifBlank{"Missing label"}+"   ·   "+n.field("role")+"   ·   "+n.field("bounds")+"    #"+n.field("id")
+              }
+              ctx.choose("Controls · x, y, width, height",rows.keys.toList()){label->
+                 val node=rows.getValue(label)
+                 val id=node.field("id")
+                 require(id.matches(Regex("[a-fA-F0-9]+")))
+                 web.cefBrowser.executeJavaScript("document.querySelector('[data-id=\"$id\"]')?.animate([{outline:'3px solid #ffaf28'},{outline:'3px solid transparent'}],3000)",web.cefBrowser.url,0)
+                 val name=node.field("label")
+                 val quoted="\"$name\""
+                 val at=document.text.indexOf(quoted)
+                 if(name.isNotBlank() && at>=0 && document.text.lastIndexOf(quoted)==at){
+                    val ed=FileEditorManager.getInstance(project).getAllEditors(source).filterIsInstance<UiSplit>().firstOrNull()?.textEditor?.editor
+                    ed?.caretModel?.moveToOffset(at)
+                    ed?.scrollingModel?.scrollToCaret(com.intellij.openapi.editor.ScrollType.CENTER)
+                 }
+                 status.text="Tab index "+node.field("tab")+" · Disabled "+node.field("disabled")+" · "+label
+              }
+            }
+          }
+       }
     }
 
     fun stop() {
