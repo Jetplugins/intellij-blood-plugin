@@ -52,10 +52,10 @@ object TestReport {
                     val details="Seed "+obs.field("seed")+" · "+obs.field("probes")+" shrink probes\nOriginal "+obs.field("original")+"\nReduced "+obs.field("reduced")+"\n"+obs.field("rerun")+"\nTools → Blood → Property Tests and Replay\n"
                     event("testStdOut"," out='"+escape(details)+"'")
                 }
-                val stop = obs?.get("stop")?.asString
-                val detail = obs?.get("detail")?.asString.orEmpty()
+                val stop = obs?.field("stop")
+                val detail = obs?.field("detail").orEmpty()
                 for (key in listOf("stdout", "stderr")) {
-                    val output = obs?.get(key)?.asString.orEmpty()
+                    val output = obs?.field(key).orEmpty()
                     if (output.isNotEmpty())
                         event(
                             if (key == "stdout") "testStdOut" else "testStdErr",

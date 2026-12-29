@@ -27,7 +27,7 @@ internal fun formatTrace(data:JsonObject)=data.rows("choices").joinToString("\n\
  }
 }
 internal fun BloodContext.propertyRuns(){
- val actions=listOf("Replay reduced case","Replay original case","Trace reduced case","Save reproduction command","Run seed","Run trials","Fuzz for seconds","Replay saved token")
+ val actions=listOf("Replay reduced case","Replay original case","Trace reduced case","Save reproduction command","Run seed","Run trials","Fuzz for seconds","Replay saved token","Copy replay command")
  choose("Property Tests",actions){op->
    val i=actions.indexOf(op)
    fun execute(args:List<String>,dir:File){
@@ -39,10 +39,13 @@ internal fun BloodContext.propertyRuns(){
      }
    }
    when(i){
-     in 0..3->choose("Recorded Failures",project.getUserData(recorded).orEmpty()){r->
+     in 0..3, 8->choose("Recorded Failures",project.getUserData(recorded).orEmpty()){r->
         val token=if(i==1)r.original else r.reduced
-        require(token.matches(Regex("""bt1_[^\s\u0000]+""")))
-        if(i==3){
+        require(token.matches(Regex("""bt1_[a-zA-Z0-9_.-]+""")))
+        if(i==8){
+          val line=com.intellij.util.execution.ParametersListUtil.join(listOf("blood","test","--replay",token,"--engine","vm"))
+          com.intellij.openapi.ide.CopyPasteManager.getInstance().setContents(java.awt.datatransfer.StringSelection(line))
+        }else if(i==3){
           val config=com.intellij.execution.RunManager.getInstance(project)
           val entry=config.createConfiguration("Replay "+r.test+" "+(config.allSettings.size+1),com.intellij.execution.configurations.ConfigurationTypeUtil.findConfigurationType(RunType::class.java).configurationFactories.first())
           (entry.configuration as BloodRun).apply{workingDirectory=r.cwd;verb="test";args=com.intellij.util.execution.ParametersListUtil.join(listOf("--engine","vm","--replay",token))}
