@@ -54,6 +54,12 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     private val native =
         button("Run package in a native window", AllIcons.Actions.RunAll) { native() }
     private val jump = button("Go to build error", AllIcons.Actions.EditSource) { jump() }
+    private var siblings=listOf<String>()
+    private val extras=linkedMapOf<String,()->Unit>()
+    private val ctx=BloodContext(project,null,source)
+    private fun more(){
+        ctx.choose("Preview Tools",extras.keys.toList()){extras.getValue(it)()}
+    }
     private var target: UiTarget? = null
     private var browser: JBCefBrowser? = null
     private var host: PreviewHost? = null
@@ -74,6 +80,12 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         }
 
     init {
+        extras["Include sibling files…"]={
+           ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
+              siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
+              start(target?.offset?:0,true)
+           }
+        }
         run.addActionListener { start(target?.offset ?: 0) }
         stopButton.isEnabled = false
         camera.isEnabled = false
@@ -86,6 +98,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                 stopButton,
                 size,
                 camera,
+                button("Preview tools",AllIcons.Actions.More){more()},
                 native,
                 button("UI preview settings", AllIcons.General.Settings) {
                     ShowSettingsUtil.getInstance()
@@ -265,6 +278,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         idle.text = "Compiling Blood UI…"
         size.isEnabled = false
         status.text = "Building ${chosen.model}…"
+        val includes=siblings
         val progress = ProgressIndicatorBase()
         task = progress
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -276,6 +290,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                     chosen,
                     initial,
                     settings.canvas,
+                    helpers(File(source.path),text,includes),
                 ) {
                     progress.checkCanceled()
                 }
