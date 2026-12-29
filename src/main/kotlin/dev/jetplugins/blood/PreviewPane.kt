@@ -63,6 +63,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         ctx.choose("Preview Tools",extras.keys.toList()){extras.getValue(it)()}
     }
     private var target: UiTarget? = null
+    private var lastResources:Map<String,ByteArray>?=null
     private var browser: JBCefBrowser? = null
     private var host: PreviewHost? = null
     private var task: ProgressIndicator? = null
@@ -94,6 +95,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         extras["Inspect layout and accessibility…"]={inspect()}
         extras["Pause animation"]={setPaused(true)}
         extras["Resume animation"]={setPaused(false)}
+        extras["Compare viewport sizes…"]={compareSizes()}
         extras["Include sibling files…"]={
            ctx.ask("Saved helper files in this directory, separated by commas",siblings.joinToString())?.let{input->
               siblings=input.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct()
@@ -324,6 +326,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                         }
                     host?.close()
                     host = next
+                    lastResources=result.getOrThrow()
                     web.loadURL(next.url)
                     camera.isEnabled = true
                     status.text =
@@ -443,6 +446,29 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
        }
     }
 
+
+    private fun compareSizes(){
+       val data=lastResources?:error("Start a preview first.")
+       object:DialogWrapper(project){
+          init{title="Responsive Preview"; init()}
+          override fun createActions()=arrayOf(okAction)
+          override fun createCenterPanel()=JPanel(java.awt.GridLayout(1,0,JBUI.scale(8),0)).apply{
+             preferredSize=JBUI.size(1050,580)
+             for(label in uiSizes.drop(1)){
+                val server=PreviewHost(data,viewport(label))
+                Disposer.register(disposable,com.intellij.openapi.Disposable{server.close()})
+                val web=JBCefBrowser()
+                Disposer.register(disposable,web)
+                add(JPanel(BorderLayout()).apply{
+                   add(JBLabel(label,SwingConstants.CENTER),BorderLayout.NORTH)
+                   add(web.component)
+                })
+                web.loadURL(server.url)
+             }
+          }
+       }.show()
+    }
+
     fun stop() {
         active = false
         size.isEnabled = true
@@ -450,6 +476,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         task?.cancel()
         task = null
         host?.close()
+        lastResources=null
         host = null
         browser?.let { Disposer.dispose(it) }
         browser = null
