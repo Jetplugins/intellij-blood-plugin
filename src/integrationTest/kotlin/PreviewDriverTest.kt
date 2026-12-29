@@ -7,6 +7,7 @@ import com.intellij.driver.sdk.ui.components.common.codeEditorForFile
 import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.driver.sdk.ui.components.elements.*
 import com.intellij.driver.sdk.ui.present
+import com.intellij.driver.sdk.ui.remote.Component
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
 import com.intellij.ide.starter.models.*
@@ -67,6 +68,15 @@ class PreviewDriverTest {
                     Thread.sleep(3500)
                     editor.setFocus()
                     driver.invokeAction("Blood.Preview", now = false, component = editor.component)
+                    // Use the actual Swing actions for toolbar buttons. Reserve native
+                    // mouse input for the browser and keyboard input for the chooser.
+                    fun press(target: Component) {
+                        val button = driver.cast(target, PreviewButton::class)
+                        driver.withContext(OnDispatcher.EDT) {
+                            check(button.isEnabled())
+                            button.doClick(0)
+                        }
+                    }
                     fun capture(name: String) {
                         val capture = System.getenv("BLOOD_UI_CAPTURE") ?: return
                         val process =
@@ -110,7 +120,7 @@ class PreviewDriverTest {
                         Thread.sleep(1200)
                         capture(if (visible) "project" else "focus")
                     }
-                    x("//div[@accessiblename='Save preview PNG']").click()
+                    press(x("//div[@accessiblename='Save preview PNG']").component)
                     waitFor("Viewport exported", 15.seconds) {
                         root.toFile().listFiles()!!.any {
                             it.extension == "png" && it.length() > 1000
@@ -120,6 +130,10 @@ class PreviewDriverTest {
                     val origin = canvas.component.getLocationOnScreen()
                     val robot = driver.new(PreviewRobot::class)
                     driver.withContext(OnDispatcher.EDT) { frame.toFront() }
+                    val window = driver.cast(component, PreviewFrame::class)
+                    waitFor("Preview window is active", 15.seconds) {
+                        driver.withContext(OnDispatcher.EDT) { window.isActive() }
+                    }
                     robot.mouseMove(origin.x + 105, origin.y + 254)
                     Thread.sleep(150)
                     robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
@@ -127,7 +141,7 @@ class PreviewDriverTest {
                     robot.mouseMove(origin.x + 5, origin.y + 5)
                     Thread.sleep(900)
                     capture("clicked")
-                    x("//div[@accessiblename='Save preview PNG']").click()
+                    press(x("//div[@accessiblename='Save preview PNG']").component)
                     waitFor("Changed viewport exported", 15.seconds) {
                         root.toFile().listFiles()!!.count {
                             it.extension == "png" && it.length() > 1000
@@ -142,7 +156,7 @@ class PreviewDriverTest {
                     check(!images[0].contentEquals(images[1])) {
                         "Click did not change preview pixels"
                     }
-                    x("//div[@accessiblename='Preview tools']").click()
+                    press(x("//div[@accessiblename='Preview tools']").component)
                     Thread.sleep(750)
                     capture("tools")
                     @Suppress("OPT_IN_USAGE")
@@ -161,7 +175,7 @@ class PreviewDriverTest {
                         catalog,
                         original.replace("Model {}", "Model { missing_field: 12 }"),
                     )
-                    button("Rebuild").click()
+                    press(button("Rebuild").component)
                     waitFor("Failed compilation keeps the previous view", 120.seconds) {
                         x("//div[starts-with(@accessiblename,'Build failed')]").present()
                     }
@@ -171,7 +185,7 @@ class PreviewDriverTest {
                         catalog,
                         original.replace("size = \"Fit\"", "size = \"390 × 844\""),
                     )
-                    button("Rebuild").click()
+                    press(button("Rebuild").component)
                     waitFor("Valid fixture restores preview", 120.seconds) {
                         x("//div[starts-with(@accessiblename,'Blood / Wasm')]").present()
                     }
@@ -189,7 +203,7 @@ class PreviewDriverTest {
                         Thread.sleep(900)
                         capture("compact")
                     }
-                    x("//div[@accessiblename='Stop preview']").click()
+                    press(x("//div[@accessiblename='Stop preview']").component)
                     waitFor("Stopped", 10.seconds) {
                         x("//div[@accessiblename='Preview stopped']").present()
                     }
@@ -214,6 +228,18 @@ interface PreviewWindow {
     fun stretchWidth(delta: Int)
 
     fun getDecorator(): com.intellij.driver.sdk.ui.remote.Component
+}
+
+@Remote("java.awt.Window")
+interface PreviewFrame {
+    fun isActive(): Boolean
+}
+
+@Remote("javax.swing.JButton")
+interface PreviewButton {
+    fun isEnabled(): Boolean
+
+    fun doClick(pressTime: Int)
 }
 
 @Remote("java.awt.Robot")
