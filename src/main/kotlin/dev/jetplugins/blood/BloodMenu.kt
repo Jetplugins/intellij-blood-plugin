@@ -104,6 +104,7 @@ class BloodMenu:DefaultActionGroup(),DumbAware {
    add(BloodTool("Verification Explorer…",BloodContext::verification))
    add(BloodTool("VM Execution Timeline…",BloodContext::concurrency))
    add(BloodTool("Dependencies and Capabilities…",BloodContext::dependencies))
+   add(BloodTool("Scratch Files and Examples…",BloodContext::playground))
    add(BloodTool("Language Guide…",BloodContext::guide))
  }
  override fun getActionUpdateThread()=ActionUpdateThread.BGT
