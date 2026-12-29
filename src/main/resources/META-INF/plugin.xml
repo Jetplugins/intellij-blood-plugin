@@ -28,6 +28,8 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <lang.fileViewProviderFactory language="Blood" implementationClass="dev.jetplugins.blood.BloodViews"/>
     <lang.parserDefinition language="BloodExpression" implementationClass="dev.jetplugins.blood.engine.parser.BloodParserDefinition"/>
     <lang.findUsagesProvider language="BloodExpression" implementationClass="dev.jetplugins.blood.engine.findusages.BloodFindUsagesProvider"/>
+    <completion.contributor language="Blood" implementationClass="dev.jetplugins.blood.GeneratedCompletion"/>
+    <gotoDeclarationHandler implementation="dev.jetplugins.blood.GeneratedGoto"/>
     <completion.contributor language="Blood" implementationClass="dev.jetplugins.blood.engine.editor.BloodCompletionContributor" order="first"/>
     <lang.parserDefinition language="Blood" implementationClass="dev.jetplugins.blood.BloodParser"/>
     <lang.syntaxHighlighterFactory language="Blood" implementationClass="dev.jetplugins.blood.HighlightFactory"/>

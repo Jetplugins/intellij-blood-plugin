@@ -20,10 +20,12 @@ internal fun BloodContext.expand(symbol:String){
        val code=expanded(response)
        val seen=project.getUserData(previous)?:mutableMapOf<String,String>().also{project.putUserData(previous,it)}
        val old=seen.put(root.path+"#"+symbol,code)
+       val vf=com.intellij.testFramework.LightVirtualFile("$symbol.generated.blood",BloodFileType,code).apply{isWritable=false}
+       indexExpansion(symbol,vf,code)
        if(old!=null && old!=code){
           val f=DiffContentFactory.getInstance()
           DiffManager.getInstance().showDiff(project,SimpleDiffRequest(symbol,f.create(project,old,BloodFileType),f.create(project,code,BloodFileType),"Previous expansion","Current expansion"))
-       }else show("$symbol.generated.blood",code)
+       }else com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(vf,true)
     }
 }
 internal fun BloodContext.expandAtCaret(){
