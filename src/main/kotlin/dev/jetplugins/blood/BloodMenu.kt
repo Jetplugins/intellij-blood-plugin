@@ -225,7 +225,7 @@ class BloodMenu : DefaultActionGroup(), DumbAware {
             DefaultActionGroup("Code", true).apply {
                 add(BloodTool("Generate Blood Code…", BloodContext::generate))
                 add(BloodTool("Show Generated Code…", BloodContext::expandAtCaret))
-                add(BloodTool("Find Compiler Usages…",BloodContext::compilerUsages))
+                add(BloodTool("Find Compiler Usages…", BloodContext::compilerUsages))
                 add(BloodTool("Ownership and Borrows…", BloodContext::ownership))
                 add(BloodTool("Typed Effects…", BloodContext::effects))
                 add(BloodTool("Refinement Constraints…", BloodContext::refinements))

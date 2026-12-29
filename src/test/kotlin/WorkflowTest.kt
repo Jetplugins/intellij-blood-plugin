@@ -80,8 +80,8 @@ fn add(id: u64, value: str)
         assertFalse("needs" in changeEffect(after, "needs", listOf("std.sys.Fs"), true))
         assertTrue(
             runCatching {
-                    changeEffect("go() needs { A /* comment */ } ", "needs", listOf("B"), false)
-                }
+                changeEffect("go() needs { A /* comment */ } ", "needs", listOf("B"), false)
+            }
                 .isFailure
         )
     }
@@ -195,8 +195,13 @@ fn add(id: u64, value: str)
                 val failures = command("test", "--engine", "vm", "-k", "bound", expected = 1)
                 val replay = repros(failures, dir.path).single()
                 assertTrue(replay.reduced.contains("bound of values"))
-                val params = listOf("--replay",replay.reduced)
-                assertEquals(params,com.intellij.util.execution.ParametersListUtil.parse(com.intellij.util.execution.ParametersListUtil.join(params)))
+                val params = listOf("--replay", replay.reduced)
+                assertEquals(
+                    params,
+                    com.intellij.util.execution.ParametersListUtil.parse(
+                        com.intellij.util.execution.ParametersListUtil.join(params)
+                    ),
+                )
                 assertTrue(replay.reduced.startsWith("bt1_"))
                 val trace = command("test", "--trace", "--replay", replay.reduced, expected = 1)
                 assertTrue(scheduleEvents(trace).isNotEmpty())

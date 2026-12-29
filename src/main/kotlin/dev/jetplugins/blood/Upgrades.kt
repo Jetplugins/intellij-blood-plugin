@@ -74,7 +74,9 @@ internal fun BloodContext.upgrade() {
             val psi = PsiManager.getInstance(project).findFile(vf) ?: error("Cannot load $src")
             Proposal(
                 psi,
-                listOf(Edit(TextRange(0, psi.textLength), patchBlood(psi.text, item.field("diff")))),
+                listOf(
+                    Edit(TextRange(0, psi.textLength), patchBlood(psi.text, item.field("diff")))
+                ),
             )
         }
         if (Preview(title, proposals).showAndGet()) {
