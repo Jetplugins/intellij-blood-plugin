@@ -148,7 +148,7 @@ class UiProvider : TextEditorWithPreviewProvider(Provider()), DumbAware {
     }
 }
 
-private fun launchUi(project: Project, file: VirtualFile, offset: Int) {
+internal fun launchUi(project: Project, file: VirtualFile, offset: Int) {
     if (!project.tools().previews) {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, UiPreviewSettings::class.java)
         return
