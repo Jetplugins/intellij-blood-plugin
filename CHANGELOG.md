@@ -4,22 +4,23 @@
 
 ### Added
 
-- Install Blood 0.0.27, build matching UI previews and browse the expanded package catalog. Migration checks help locate grants missing their package source.
-- Visualize local view lifetimes, navigate possible ownership conflicts and see typed effects at calls. Apply quick fixes for missing effects, simple integer constraints and missing enum cases.
-- Generate tests with isolated filesystem and clock providers. Compare property draws, trace reduced cases from test output and turn a supported failure into a regression test.
-- Step through VM task events, play verification witnesses, compare consecutive reports and estimate affected functions and tests.
-- Pick a rendered control to inspect its properties and edit an unambiguous source label. Run local WebAssembly exports in the embedded browser.
-- Follow SIMD operations and bounds symbols to source, see benchmark changes beside declarations and run six editable playground examples.
+- **Blood 0.0.27 support.** Install the compiler and matching UI preview sources in Settings. Browse the expanded package catalog and use the updated HTTP starter. UI previews still support Blood 0.0.26 and 0.0.23.
+- **Migration preview.** Choose both compiler versions in one dialog. When upgrading to 0.0.27, review grants missing a source in your package or workspace and jump to each entry before migrating.
+- **Ownership and effects.** See how long a view may borrow a value and jump to a possible conflicting move. Inspect effects at calls and apply quick fixes for missing effects, out-of-range integers and missing enum cases.
+- **Interactive UI editing.** Pick a control in a running Blood UI preview, inspect its properties and update its label in source when the match is unique.
+- **Testing and verification.** Generate tests with isolated filesystem and clock providers, compare property test inputs and save a reduced failure as a regression test. Follow VM task events, replay verification paths, compare reports and see which functions and tests a change may affect.
+- **Performance tools.** See benchmark changes beside declarations, compare runs with a baseline and inspect counters for the selected row. Follow SIMD instructions and bounds checks back to source.
+- **WebAssembly and examples.** Call local WebAssembly exports and inspect memory in the IDE. Try six editable, runnable examples in Scratch Files and Examples.
 
 ### Changed
 
-- Refresh derived member completion and navigation on open and save in trusted packages. Reuse resolved effect summaries and function ownership during highlighting.
-- Keep benchmark timing columns visible in compact windows and show additional counters for the selected row.
+- Refresh completion and navigation for derived members when opening or saving files in trusted packages.
+- Keep benchmark timing columns visible in narrow windows.
 
 ### Fixed
 
-- Parse multiline fallbacks after `??`, omit service parameter defaults from generated layer methods and include sources in HTTP starter grants.
-- Require a fresh WebAssembly instance after a trap. Use Reset to continue.
+- Parse multiline fallback expressions after `??` and omit service parameter defaults from generated layer methods.
+- Stop calls to a WebAssembly instance after a trap. Choose **Reset** to start a fresh instance.
 - Read ordinary benchmark output as well as saved baselines.
 
 ## 2026.1.5 - 2026-12-30
