@@ -24,6 +24,8 @@ to configure the compiler and language server. Debugging also requires <code>lld
  ]]></description>
  <depends>com.intellij.modules.platform</depends>
  <depends>com.redhat.devtools.lsp4ij</depends>
+ <!-- The test console lives in the platform on older IDEs and a bundled plugin on 263+. -->
+ <depends optional="true" config-file="blood-test-runner.xml">com.intellij.platform.testRunner</depends>
  <extensions defaultExtensionNs="com.intellij">
     <editorNotificationProvider implementation="dev.jetplugins.blood.ServerProblemPanel"/>
     <additionalLibraryRootsProvider implementation="dev.jetplugins.blood.AttachedSources"/>
