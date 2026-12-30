@@ -60,7 +60,7 @@ jobs:
       - name: Verify APIs on 2025.2
         if: runner.os == 'Linux'
         run: ./gradlew verifyPlugin
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: blood-${{ runner.os }}
