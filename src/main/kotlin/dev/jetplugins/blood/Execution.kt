@@ -76,7 +76,7 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                     .absolutePath
             serverId = "blood-debug"
             debugMode = com.redhat.devtools.lsp4ij.dap.DebugMode.LAUNCH
-            launchConfiguration = com.google.gson.Gson().toJson(launch())
+            options.launchConfiguration = com.google.gson.Gson().toJson(launch())
             return super.getState(executor, environment)
         }
         return object : CommandLineState(environment) {
