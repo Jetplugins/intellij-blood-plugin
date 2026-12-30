@@ -11,9 +11,13 @@ import java.util.zip.ZipFile
 internal object PreviewBuild {
     private val hashes =
         mapOf(
+            "0.0.27" to "5b7a1e318ec20bdd27c6adfbd156d0f51f92f40fa785967058dd5dcd522e2798",
             "0.0.23" to "bc0fe6329c83aab441f5e5fcea87dcbbc5f133c969e964d1c0239fee79c71d97",
             "0.0.26" to "aab80a071cec2a523e6c6b89fc11908adf52f66835b9f92c8c66455f152b1e8d",
         )
+    val versions
+        get() = hashes.keys.sortedByDescending { it.substringAfterLast('.').toInt() }
+
     val root
         get() = File(PathManager.getSystemPath(), "blood/ui")
 
@@ -132,7 +136,7 @@ internal object PreviewBuild {
             val version =
                 Regex("""blood (\d+\.\d+\.\d+)""").find(versionOutput)?.groupValues?.get(1)
             check(version != null && version in hashes) {
-                "UI previews require Blood 0.0.23 or 0.0.26. Found $versionOutput"
+                "Supported Blood preview versions are ${versions.joinToString()}. Found $versionOutput"
             }
             val zip = archive(version)
             check(zip.isFile) {
@@ -151,8 +155,26 @@ internal object PreviewBuild {
                     }
                 val template = String(read("tools/ui-preview/frame.blood"), Charsets.UTF_8)
                 val frame = target.adapter(template, initial)
+                val manifest =
+                    String(read("tools/ui-preview/package.blood"), Charsets.UTF_8).let {
+                        if (version == "0.0.27")
+                            it.replace(
+                                "deps: [",
+                                """deps: [
+        Dep { name: "ui.tokens", source: .Path { path: "../ui/tokens" } },""",
+                            )
+                        else it
+                    }
                 val digest = MessageDigest.getInstance("SHA-256")
-                listOf("v1", hashes.getValue(version), hash(File(compiler)), linker, view, frame)
+                listOf(
+                        "v1",
+                        hashes.getValue(version),
+                        hash(File(compiler)),
+                        linker,
+                        view,
+                        frame,
+                        manifest,
+                    )
                     .forEach {
                         digest.update(it.toByteArray())
                         digest.update(0)
@@ -167,7 +189,7 @@ internal object PreviewBuild {
                 val cache = File(root, "modules/$key.wasm")
                 if (!cache.isFile) {
                     val libs = mutableListOf("std", "pkg/verify", "pkg/abi", "pkg/ui")
-                    if (version == "0.0.26")
+                    if (version != "0.0.23")
                         libs.addAll(listOf("pkg/color", "pkg/gpu", "pkg/motion"))
                     for (entry in z.entries()) {
                         cancel()
@@ -196,7 +218,7 @@ internal object PreviewBuild {
                             "Workspace { members: [" + members.joinToString { "\"$it\"" } + "] }\n"
                         )
                     val pkg = File(dir, "pkg/preview").apply { mkdirs() }
-                    File(pkg, "package.blood").writeBytes(read("tools/ui-preview/package.blood"))
+                    File(pkg, "package.blood").writeText(manifest)
                     File(pkg, "view.blood").writeText(view)
                     File(pkg, "frame.blood").writeText(frame)
                     siblings.values.forEachIndexed { i, body ->

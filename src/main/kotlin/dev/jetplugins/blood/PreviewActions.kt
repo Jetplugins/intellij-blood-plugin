@@ -51,10 +51,10 @@ class UiPreviewSettings(private val project: Project) : BoundConfigurable("UI Pr
         group("Preview runtime") {
             row {
                 comment(
-                    "Install the sources matching your compiler. Each download from GitHub is about 55 MB and verified by SHA-256."
+                    "Install the sources matching your compiler. Each download from GitHub is about 60 MB and verified by SHA-256."
                 )
             }
-            for (version in listOf("0.0.23", "0.0.26")) {
+            for (version in PreviewBuild.versions) {
                 row("Blood $version") {
                     val status =
                         label(

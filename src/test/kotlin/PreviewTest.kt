@@ -6,6 +6,11 @@ import junit.framework.TestCase
 class PreviewTest : TestCase() {
     private val source = File("samples/ui/preferences.blood").readText()
 
+    fun testSupportedReleases() {
+        assertEquals(release, PreviewBuild.versions.first())
+        assertTrue(PreviewBuild.versions.containsAll(listOf("0.0.23", "0.0.26", "0.0.27")))
+    }
+
     fun testTargets() {
         val t = uiTargets(source).single()
         assertEquals("draw", source.substring(t.offset, t.offset + 4))
@@ -70,7 +75,9 @@ class PreviewTest : TestCase() {
 
     fun testRealWasm() {
         if (System.getenv("BLOOD_UI_ARCHIVES") == null) return
-        for (bin in listOfNotNull(detect(), System.getenv("BLOOD_UI_26"))) {
+        for (bin in
+            listOfNotNull(detect(), System.getenv("BLOOD_UI_26"), System.getenv("BLOOD_UI_23"))
+                .distinct()) {
             val target = uiTargets(source).single()
             val files = PreviewBuild.build(bin, "", source, target, "", false) {}
             assertEquals(listOf<Byte>(0, 97, 115, 109), files.getValue("surface.wasm").take(4))
