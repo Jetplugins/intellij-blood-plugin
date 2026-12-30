@@ -76,7 +76,7 @@ internal class EvidenceDialog(
             accessibleContext.accessibleName = "Explanation"
         }
 
-    private fun change(i: Int) {
+    fun change(i: Int) {
         if (i !in rows.indices) return
         table.setRowSelectionInterval(i, i)
         table.scrollRectToVisible(table.getCellRect(i, 0, true))

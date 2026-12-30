@@ -2,8 +2,6 @@ package dev.jetplugins.blood
 
 import com.intellij.openapi.ui.*
 import com.intellij.ui.components.*
-import com.intellij.util.ui.JBUI
-import java.awt.BorderLayout
 import javax.swing.*
 
 internal fun proofSummary(report: String) =
@@ -22,70 +20,10 @@ internal fun proofSteps(report: String) =
             it.matches(Regex("""\d+\. .+""")) || it.contains("-->") || it == "(cycle)"
         }
 
-internal fun BloodContext.timeline(titleText: String, steps: List<String>, summary: String) {
-    require(steps.isNotEmpty()) { "No recorded transitions." }
-    object : DialogWrapper(project) {
-            val list = JBList(steps)
-            val message =
-                JBTextArea().apply {
-                    lineWrap = true
-                    wrapStyleWord = true
-                    rows = 4
-                    isEditable = false
-                }
-            val prev = JButton("Previous")
-            val next = JButton("Next")
-
-            init {
-                title = titleText
-                list.selectionMode = ListSelectionModel.SINGLE_SELECTION
-                list.accessibleContext.accessibleName = titleText
-                list.addListSelectionListener {
-                    val i = list.selectedIndex
-                    prev.isEnabled = i > 0
-                    next.isEnabled = i < steps.lastIndex
-                    message.text =
-                        summary +
-                            "\n\n" +
-                            (i + 1) +
-                            " / " +
-                            steps.size +
-                            "    " +
-                            list.selectedValue
-                    list.ensureIndexIsVisible(i)
-                }
-                prev.addActionListener { list.selectedIndex-- }
-                next.addActionListener { list.selectedIndex++ }
-                list.selectedIndex = 0
-                init()
-            }
-
-            override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
-
-            override fun getPreferredFocusedComponent() = list
-
-            override fun createCenterPanel() =
-                JPanel(BorderLayout(0, 8)).apply {
-                    preferredSize = JBUI.size(770, 440)
-                    add(JBScrollPane(list))
-                    add(JBScrollPane(message), BorderLayout.NORTH)
-                    add(
-                        JPanel().apply {
-                            add(prev)
-                            add(next)
-                        },
-                        BorderLayout.SOUTH,
-                    )
-                }
-        }
-        .show()
-}
-
 internal fun BloodContext.verification() {
-    fun open(raw: String) {
-        val verdict = proofSummary(raw) ?: "No proof verdict supplied"
+    fun open(raw: String, key: String = file?.path.orEmpty()) {
         val steps = proofSteps(raw)
-        if (steps.isEmpty()) {
+        if (steps.isEmpty() && proofSummary(raw) == null) {
             details(
                 "Verification",
                 raw.ifBlank { "Print Spec.format_proof in your test or select its output." },
@@ -97,7 +35,7 @@ internal fun BloodContext.verification() {
             listOf("Step through witness", "Open state diagram", "Full report"),
         ) { op ->
             when (op) {
-                "Step through witness" -> timeline("Verification", steps, verdict)
+                "Step through witness" -> graph(raw, key)
                 "Open state diagram" -> {
                     val ids = linkedMapOf<String, String>()
                     fun node(label: String) =
@@ -146,7 +84,10 @@ internal fun BloodContext.verification() {
                             ?: error(
                                 "No report. Select a saved trace or rerun the test with output."
                             )
-                    open(listOf("stdout", "stderr", "detail").joinToString("\n") { o.field(it) })
+                    open(
+                        listOf("stdout", "stderr", "detail").joinToString("\n") { o.field(it) },
+                        root.path + test,
+                    )
                 }
             }
         }

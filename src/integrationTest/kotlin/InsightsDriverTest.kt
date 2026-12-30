@@ -40,6 +40,15 @@ pub fn main() {
 }
 """,
         )
+        Files.writeString(
+            root.resolve("witness.txt"),
+            """FAIL airlock · Both doors must never open together
+0. [*] --> Sealed
+1. Sealed -- Check pressure --> Ready
+2. Ready -- Enter --> Inner door open
+3. Inner door open -- Override --> Both doors open while maintenance override is active
+""",
+        )
         Files.createDirectories(root.resolve(".idea"))
         Files.writeString(
             root.resolve(".idea/workspace.xml"),
@@ -76,20 +85,11 @@ pub fn main() {
                 ) {
                     Thread.sleep(1300)
                     if (System.getenv("BLOOD_SCREENSHOTS") == "true") {
-                        val rect = withContext(OnDispatcher.EDT) { target.getBounds() }
-                        val output = Files.createDirectories(Path.of("build/gallery"))
-                        check(
-                            ProcessBuilder(
-                                    "/usr/sbin/screencapture",
-                                    "-x",
-                                    "-R" +
-                                        listOf(rect.x, rect.y, rect.width, rect.height)
-                                            .joinToString(","),
-                                    output.resolve("$name.png").toString(),
-                                )
-                                .start()
-                                .waitFor() == 0
-                        )
+                        val title =
+                            if (name.startsWith("ownership")) "Ownership of constellation"
+                            else "Verification Explorer"
+                        check(withContext(OnDispatcher.EDT) { target.getBounds() }.width > 0)
+                        captureDialog(name, title)
                     } else if (System.getenv("CI") == "true") takeScreenshot(name)
                 }
                 ideFrame {
@@ -140,16 +140,92 @@ pub fn main() {
                         } == editor.text.indexOf("constellation", editor.text.indexOf("move "))
                     }
                 }
+                openFile("witness.txt", singleProject(), waitForCodeAnalysis = false)
+                ideFrame {
+                    val editor = codeEditorForFile("witness.txt")
+                    editor.setFocus()
+                    val length = editor.text.length
+                    driver.withContext(
+                        OnDispatcher.EDT,
+                        semantics = com.intellij.driver.model.LockSemantics.WRITE_ACTION,
+                    ) {
+                        driver
+                            .cast(editor.editor, InsightEditor::class)
+                            .getSelectionModel()
+                            .setSelection(0, length)
+                    }
+                    driver.invokeAction("Blood.Witness", now = false, component = editor.component)
+                    ui.dialog(title = "Verification Explorer") {
+                        button("Play").shouldBe(present)
+                        val d = driver.cast(component, Window::class)
+                        fun press(name: String) {
+                            val btn = driver.cast(button(name).component, ServerCloseButton::class)
+                            driver.withContext(OnDispatcher.EDT) { btn.doClick(0) }
+                        }
+                        press("Next")
+                        capture("verification", d)
+                        driver.withContext(OnDispatcher.EDT) { d.setBounds(120, 90, 540, 475) }
+                        press("Play")
+                        button("Pause").shouldBe(present)
+                        Thread.sleep(3000)
+                        button("Play").shouldBe(present)
+                        capture("verification-small", d)
+                        press("Done")
+                    }
+                }
             }
     }
 }
 
 @Remote("com.intellij.openapi.editor.Editor")
 interface InsightEditor {
+    fun getSelectionModel(): InsightSelection
+
     fun getCaretModel(): InsightCaret
 }
 
 @Remote("com.intellij.openapi.editor.CaretModel")
 interface InsightCaret {
     fun getOffset(): Int
+}
+
+@Remote("com.intellij.openapi.editor.SelectionModel")
+interface InsightSelection {
+    fun setSelection(a: Int, b: Int)
+}
+
+fun captureDialog(name: String, title: String) {
+    if (System.getenv("BLOOD_SCREENSHOTS") != "true") return
+    val output = Files.createDirectories(Path.of("build/gallery"))
+
+    val lookup =
+        ProcessBuilder(
+                "/usr/bin/swift",
+                "-e",
+                """
+                            import CoreGraphics
+                            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? []
+                            for window in list where window["kCGWindowName"] as? String == CommandLine.arguments[1] {
+                                if let id = window["kCGWindowNumber"] as? Int { print(id); break }
+                            }
+                        """,
+                title,
+            )
+            .start()
+    val id = lookup.inputStream.bufferedReader().readText().trim().toIntOrNull()
+    check(lookup.waitFor() == 0 && id != null) {
+        "Could not locate $title"
+    }
+    check(
+        ProcessBuilder(
+                "/usr/sbin/screencapture",
+                "-x",
+                "-o",
+                "-l",
+                id.toString(),
+                output.resolve("$name.png").toString(),
+            )
+            .start()
+            .waitFor() == 0
+    )
 }
