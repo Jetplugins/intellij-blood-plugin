@@ -174,47 +174,66 @@ pub fn main() {
                         driver.withContext(OnDispatcher.EDT) { close.doClick(0) }
                     }
                 }
-                for ((name, title) in
-                    listOf("bench" to "Blood Benchmarks", "timeline" to "VM Execution Timeline")) {
-                    openFile("$name.txt", singleProject(), waitForCodeAnalysis = false)
-                    ideFrame {
-                        val editor = codeEditorForFile("$name.txt")
-                        editor.setFocus()
-                        val length = editor.text.length
-                        driver.withContext(
-                            OnDispatcher.EDT,
-                            semantics = com.intellij.driver.model.LockSemantics.WRITE_ACTION,
-                        ) {
-                            driver
-                                .cast(editor.editor, InsightEditor::class)
-                                .getSelectionModel()
-                                .setSelection(0, length)
-                        }
-                        driver.invokeAction(
-                            "Blood.Report",
-                            now = false,
-                            component = editor.component,
-                        )
-                        ui.dialog(title = title) {
-                            button("Done").shouldBe(present)
-                            val d = driver.cast(component, Window::class)
-                            fun press(label: String) {
-                                val btn =
-                                    driver.cast(button(label).component, ServerCloseButton::class)
-                                driver.withContext(OnDispatcher.EDT) { btn.doClick(0) }
-                            }
-                            if (name == "timeline") {
-                                press("Next")
-                                press("Next")
-                            }
-                            Thread.sleep(600)
-                            captureDialog(name, title)
+                for (light in listOf(false, true)) {
+                    if (light) {
+                        ideFrame {
                             driver.withContext(OnDispatcher.EDT) {
-                                d.setBounds(160, 140, 520, if (name == "bench") 360 else 475)
+                                val themes = driver.utility(PreviewThemes::class).getInstance()
+                                themes.setAutodetect(false)
+                                themes.setCurrentUIThemeLookAndFeel(themes.getDefaultLightLaf())
+                                themes.updateUI()
                             }
-                            Thread.sleep(600)
-                            captureDialog("$name-small", title)
-                            press("Done")
+                        }
+                        Thread.sleep(1100)
+                    }
+                    for ((name, title) in
+                        listOf(
+                            "bench" to "Blood Benchmarks",
+                            "timeline" to "VM Execution Timeline",
+                        )) {
+                        openFile("$name.txt", singleProject(), waitForCodeAnalysis = false)
+                        ideFrame {
+                            val editor = codeEditorForFile("$name.txt")
+                            editor.setFocus()
+                            val length = editor.text.length
+                            driver.withContext(
+                                OnDispatcher.EDT,
+                                semantics = com.intellij.driver.model.LockSemantics.WRITE_ACTION,
+                            ) {
+                                driver
+                                    .cast(editor.editor, InsightEditor::class)
+                                    .getSelectionModel()
+                                    .setSelection(0, length)
+                            }
+                            driver.invokeAction(
+                                "Blood.Report",
+                                now = false,
+                                component = editor.component,
+                            )
+                            ui.dialog(title = title) {
+                                button("Done").shouldBe(present)
+                                val d = driver.cast(component, Window::class)
+                                fun press(label: String) {
+                                    val btn =
+                                        driver.cast(
+                                            button(label).component,
+                                            ServerCloseButton::class,
+                                        )
+                                    driver.withContext(OnDispatcher.EDT) { btn.doClick(0) }
+                                }
+                                if (name == "timeline") {
+                                    press("Next")
+                                    press("Next")
+                                }
+                                Thread.sleep(600)
+                                captureDialog(if (light) "$name-light" else name, title)
+                                driver.withContext(OnDispatcher.EDT) {
+                                    d.setBounds(160, 140, 520, if (name == "bench") 360 else 475)
+                                }
+                                Thread.sleep(600)
+                                if (!light) captureDialog("$name-small", title)
+                                press("Done")
+                            }
                         }
                     }
                 }
