@@ -33,4 +33,41 @@ class TaskChartTest : TestCase() {
                 .size,
         )
     }
+
+    fun testChooseEvent() = exerciseChart()
+
+    private fun exerciseChart() {
+        javax.swing.SwingUtilities.invokeAndWait {
+            val chart =
+                TaskChart(
+                    listOf(InsightRow("Spawn", "1", "source"), InsightRow("Winner", "2", "worker"))
+                )
+            chart.setSize(520, 104)
+            var picked = -1
+            chart.chooseEvent = { picked = it }
+            val canvas =
+                java.awt.image
+                    .BufferedImage(520, 104, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                    .createGraphics()
+            try {
+                chart.paint(canvas)
+            } finally {
+                canvas.dispose()
+            }
+            val mouse =
+                java.awt.event.MouseEvent(
+                    chart,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0,
+                    0,
+                    476,
+                    85,
+                    1,
+                    false,
+                    java.awt.event.MouseEvent.BUTTON1,
+                )
+            chart.dispatchEvent(mouse)
+            assertEquals(1, picked)
+        }
+    }
 }

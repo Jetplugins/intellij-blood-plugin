@@ -63,7 +63,7 @@ internal fun traceRows(report: JsonObject) =
                     e.field("symbol") +
                         time +
                         "\n" +
-                        kind.toString() +
+                        (if (kind?.isJsonObject == true) kind.toString() else event) +
                         if (loc != null) " · " + loc.path + ":" + loc.line else "",
                     loc,
                 )
@@ -71,6 +71,21 @@ internal fun traceRows(report: JsonObject) =
     }
 
 internal class TaskChart(private val events: List<InsightRow>) : JPanel() {
+    var chooseEvent: (Int) -> Unit = {}
+    private val hits = mutableMapOf<Int, Point>()
+
+    private fun hit(p: Point) =
+        hits
+            .minByOrNull { it.value.distanceSq(p) }
+            ?.takeIf { it.value.distance(p) <= JBUI.scale(11) }
+            ?.key
+
+    override fun getToolTipText(e: java.awt.event.MouseEvent): String? =
+        hit(e.point)?.let {
+            val row = events[it]
+            "Step " + row.where + " · " + row.description + " · " + row.event
+        }
+
     var current = 0
         set(value) {
             field = value
@@ -78,19 +93,44 @@ internal class TaskChart(private val events: List<InsightRow>) : JPanel() {
         }
 
     init {
-        preferredSize = JBUI.size(500, 122)
+        preferredSize =
+            JBUI.size(
+                500,
+                if (events.asSequence().map { it.description }.distinct().take(3).count() <= 2) 104
+                else 134,
+            )
+        addMouseListener(
+            object : java.awt.event.MouseAdapter() {
+                override fun mouseClicked(e: java.awt.event.MouseEvent) {
+                    if (SwingUtilities.isLeftMouseButton(e)) hit(e.point)?.let(chooseEvent)
+                }
+            }
+        )
+        addMouseMotionListener(
+            object : java.awt.event.MouseMotionAdapter() {
+                override fun mouseMoved(e: java.awt.event.MouseEvent) {
+                    cursor =
+                        if (hit(e.point) != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                        else Cursor.getDefaultCursor()
+                }
+            }
+        )
         getAccessibleContext().accessibleName = "Task events in execution order"
         toolTipText = "Select an event in the table to follow its task"
     }
 
     override fun paintComponent(g: Graphics) {
         super.paintComponent(g)
+        hits.clear()
         val selected = events.getOrNull(current) ?: return
         val from = (current - 75).coerceAtLeast(0)
         val shown = events.subList(from, minOf(from + 151, events.size))
-        val lanes = (listOf(selected.description) + shown.map { it.description }).distinct().take(5)
-        val left = minOf(width / 3, JBUI.scale(168))
-        val step = (width - left - 20).toDouble() / maxOf(1, shown.size - 1)
+        val visible = shown.map { it.description }.distinct()
+        val lanes =
+            if (selected.description in visible.take(5)) visible.take(5)
+            else visible.take(4) + selected.description
+        val left = minOf(width / 3, JBUI.scale(138))
+        val step = (width - left - JBUI.scale(44)).toDouble() / maxOf(1, shown.size - 1)
         val row = height / lanes.size
         val canvas = g.create() as Graphics2D
         try {
@@ -100,9 +140,12 @@ internal class TaskChart(private val events: List<InsightRow>) : JPanel() {
             )
             canvas.font = UIUtil.getLabelFont()
             for ((i, name) in lanes.withIndex()) {
-                val mid = row * i + row / 2
-                canvas.color =
-                    if (i == 0) UIUtil.getLabelForeground() else UIUtil.getContextHelpForeground()
+                val labelled = row >= JBUI.scale(46) && step >= JBUI.scale(74)
+                val mid = row * i + row / 2 + if (labelled) JBUI.scale(7) else 0
+                canvas.color = UIUtil.getLabelForeground()
+                canvas.font =
+                    UIUtil.getLabelFont()
+                        .deriveFont(if (name == selected.description) Font.BOLD else Font.PLAIN)
                 val label =
                     SwingUtilities.layoutCompoundLabel(
                         canvas.fontMetrics,
@@ -118,11 +161,25 @@ internal class TaskChart(private val events: List<InsightRow>) : JPanel() {
                         0,
                     )
                 canvas.drawString(label, 0, mid + canvas.fontMetrics.ascent / 2)
-                canvas.color = JBColor.border()
+                canvas.font = UIUtil.getLabelFont().deriveFont(UIUtil.getLabelFont().size2D - 1f)
+                canvas.stroke = BasicStroke(1f)
+                canvas.color = JBColor(0xb8bdc6, 0x565961)
                 canvas.drawLine(left, mid, width - 8, mid)
                 for ((j, event) in shown.withIndex()) {
                     if (event.description != name) continue
                     val x = left + (step * j).toInt()
+                    hits[j + from] = Point(x, mid)
+                    if (labelled) {
+                        val w = canvas.fontMetrics.stringWidth(event.event)
+                        if (w < step - 4) {
+                            canvas.color = UIUtil.getLabelForeground()
+                            canvas.drawString(
+                                event.event,
+                                (x - w / 2).coerceIn(0, width - w),
+                                mid - JBUI.scale(12),
+                            )
+                        }
+                    }
                     canvas.color =
                         when (event.event) {
                             "Cancellation",
@@ -161,7 +218,7 @@ internal fun BloodContext.showTrace(report: JsonObject, title: String) {
         title.take(100) +
             " · " +
             rows.size +
-            " events\nEvent order · Task IDs when reported, otherwise function names.",
+            " events\nEvents appear in execution order. Select a dot or a row to follow its task.",
         rows,
         listOf("Event", "Step", "Task or function"),
         graphic = chart,

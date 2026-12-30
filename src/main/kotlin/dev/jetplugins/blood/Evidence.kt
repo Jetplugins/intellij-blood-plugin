@@ -11,6 +11,26 @@ import java.awt.event.*
 import javax.swing.*
 import javax.swing.table.DefaultTableModel
 
+internal class InsightCell(right: Boolean = false) : javax.swing.table.DefaultTableCellRenderer() {
+    init {
+        putClientProperty("html.disable", true)
+        horizontalAlignment = if (right) SwingConstants.RIGHT else SwingConstants.LEFT
+    }
+
+    override fun getTableCellRendererComponent(
+        table: JTable,
+        value: Any?,
+        selected: Boolean,
+        focused: Boolean,
+        row: Int,
+        column: Int,
+    ): Component {
+        super.getTableCellRendererComponent(table, value, selected, focused, row, column)
+        border = JBUI.Borders.empty(0, 7)
+        return this
+    }
+}
+
 internal data class InsightRow(
     val event: String,
     val where: String,
@@ -91,8 +111,10 @@ internal class EvidenceDialog(
             accessibleContext.accessibleName = titleText + " events"
             setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
             rowHeight = JBUI.scale(28)
+            setDefaultRenderer(Any::class.java, InsightCell())
             columnModel.getColumn(0).minWidth = JBUI.scale(126)
             columnModel.getColumn(0).preferredWidth = JBUI.scale(148)
+            columnModel.getColumn(1).minWidth = JBUI.scale(54)
             columnModel.getColumn(1).preferredWidth = JBUI.scale(60)
             columnModel.getColumn(1).maxWidth = JBUI.scale(94)
             columnModel.getColumn(2).preferredWidth = JBUI.scale(435)
@@ -142,7 +164,7 @@ internal class EvidenceDialog(
                 if (graphic != null) add(graphic, BorderLayout.CENTER)
             }
         panel.apply {
-            preferredSize = JBUI.size(720, if (graphic == null) 370 else 476)
+            preferredSize = JBUI.size(720, if (graphic == null) 326 else 460)
             add(top, BorderLayout.NORTH)
             add(JBScrollPane(table), BorderLayout.CENTER)
             add(
@@ -159,6 +181,7 @@ internal class EvidenceDialog(
                 BorderLayout.SOUTH,
             )
         }
+        if (graphic is TaskChart) graphic.chooseEvent = ::change
         init()
         change(selected.coerceIn(rows.indices))
     }
