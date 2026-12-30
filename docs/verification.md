@@ -14,6 +14,59 @@ For the four pinned checkouts, see [repository validation and feature comparison
 
 ## Local results
 
+### Memory use during editing
+
+Run `./gradlew test --tests '*WorkspaceTest'` to check how many unrelated files the editor loads. The field resolution test creates a caller, a model and 120 other files that declare the same type in different namespaces. After indexing, resolving `r.id` loaded all 120 unrelated expression trees on the previous implementation and zero with indexed lookup. This measures syntax trees loaded by one lookup. It does not measure peak heap usage or reproduce an IDE freeze.
+
+The completion test checks that both syntax trees of an unrelated file stay unloaded. Separate tests cover cross-file methods, namespace completion and cache invalidation after editing a sibling file. During indexing, local analysis remains available and cross-file expression lookup waits until the index is ready.
+
+### Inspection and resolution performance
+
+Run `./gradlew test --tests '*InspectionPerformanceTest.testRepeatedLocalNamesInSeparateFunctions'` to measure two inspections and parameter lookup. Each generated function repeats a parameter and a local name, and contains one uniquely named unused literal binding. The test checks the number of findings and verifies that each use resolves to the parameter of the correct function.
+
+The table shows local medians from three fresh 400-function files after a 20-function warm-up. Each row compares the operation before its optimization with the final implementation. Timings exclude parsing and collecting the name nodes. They vary by machine and JVM warm-up, so the test has no timing threshold.
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| Duplicate and shadowing inspection | 49.8 ms | 4.9 ms |
+| Unused literal binding inspection | 97.9 ms | 7.9 ms |
+| 400 parameter lookups and scope checks | 182.5 ms | 6.0 ms |
+
+### Completion and Code Vision profiles
+
+Run `BLOOD_PROFILE=1 ./gradlew test --rerun --tests '*EditorProfileTest'` on JDK 21. The test XML under `build/test-results/test` contains `PROFILE` rows with the workload, pass number, elapsed microseconds, process CPU microseconds and bytes allocated by all threads in the test JVM. Pass zero is the first request. Use `BLOOD_PROFILE=jfr` for separate Flight Recorder samples under `build/reports/blood-profile`. The fixture disables the server. These measurements include IntelliJ's headless completion machinery and background work. They cannot establish retained heap size or the cause of a particular IDE freeze.
+
+The namespace grows from 1 to 10 to 120 files with 40 functions each. Two functions match `catalog.rareMa`. The table shows a local run on IntelliJ Platform 252. Repeated measurements use the median of seven requests, or three for the two empty-prefix rows. Each baseline precedes the corresponding optimization. The manual empty-prefix baseline already includes the receiver type lookup fix. The automatic popup baseline also includes the signature index and batched results.
+
+| Workload | Before | After | JVM allocation before | JVM allocation after |
+| --- | ---: | ---: | ---: | ---: |
+| First selective request after growing to 120 files | 287 ms | 18.8 ms | 148 MiB | 5.6 MiB |
+| Repeated selective request | 31.5 ms | 9.9 ms | 33.7 MiB | 2.6 MiB |
+| Manual completion after `catalog.` | 206 ms | 173 ms | 99.3 MiB | 58.9 MiB |
+| Automatic popup after `catalog.` | 117 ms | 38 ms | 62.3 MiB | 20.2 MiB |
+| Recheck 40 declarations with one usage each | 17.1 ms | 0.056 ms | 2.63 MiB | 0.002 MiB |
+| Recheck 40 unused declarations | 16.1 ms | 0.055 ms | 1.80 MiB | 0.002 MiB |
+
+The original selective request went from 10 loaded library expression trees to 120. The indexed version had zero loaded before and after both completion cases. Signature extraction now runs during indexing, outside the timed section. Documentation loads the selected file on demand. With an empty prefix, the automatic popup offers up to 500 indexed declarations and restarts the search on typing. Explicit completion still submits all matches to IntelliJ for ranking.
+
+Code Vision measures the provider directly. Counts are cached on the declaration until an edit, root change or indexing transition. The first search still costs time. For 40 used names the first pass took 72 ms before and 85 ms after in this run. The fixture also checks a name used in eight files and the search cost guard for a name used in 120 files.
+
+### Blood language server profile
+
+On macOS or Linux, put Blood on PATH and run `python3 scripts/profile_lsp.py 120 --edits 20`. Each invocation starts a fresh server in a disposable workspace and checks the target of every definition request. Each edit changes one literal and immediately requests a definition in another file. The server runs independently of the IDE.
+
+Local medians across three processes per size with Blood 0.0.23 on macOS follow. CPU covers the child process through shutdown. RSS is the peak resident memory reported by the operating system.
+
+| Library files | Open through first definition | Median edit and definition | CPU for run | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 152 ms | 113 ms | 2.44 s | 227 MiB |
+| 10 | 181 ms | 144 ms | 3.20 s | 242 MiB |
+| 120 | 249 ms | 195 ms | 6.37 s | 314 MiB |
+
+One 200-edit run at 120 files also peaked at 314 MiB. This short run cannot rule out a longer-term leak. Applying unrelated settings now leaves the server running, avoiding the cost of reopening its workspace.
+
+### Previous verification
+
 On Apple Silicon macOS, all 162 IDE fixture and unit tests passed with Blood on PATH. The suite includes a temporary package that exercises actual lint findings and both passing and failing Blood tests. An external formatter fixture tested UTF-8 input, quoted arguments and a path containing spaces. A separate stdio integration test checked the live language server. Plugin Verifier on IntelliJ IDEA Community 2025.2 reported compatibility with eleven experimental API usages. These include Red Hat debugger APIs and IntelliJ execution services. The build still reports the Kotlin 2.1 API compatibility setting, upstream Kotlin metadata warnings and Gradle deprecations.
 
 The last protected UI run completed without an error-level IDE log entry. The IDE's remote UI converter logged four warnings about icon coordinates for `blood.svg`. The [captured editor](screenshots/editor.png) shows the icon, highlighting and run gutters. The compiler used a temporary cache when its normal cache was read-only.
