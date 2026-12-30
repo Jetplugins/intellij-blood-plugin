@@ -4,6 +4,14 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 2026.1.6 - 2026-12-30
+
+### Added
+
 - **Blood 0.0.27 support.** Install the compiler and matching UI preview sources in Settings. Browse the expanded package catalog and use the updated HTTP starter. UI previews still support Blood 0.0.26 and 0.0.23.
 - **Migration preview.** Choose both compiler versions in one dialog. When upgrading to 0.0.27, review grants missing a source in your package or workspace and jump to each entry before migrating.
 - **Ownership and effects.** See how long a view may borrow a value and jump to a possible conflicting move. Inspect effects at calls and apply quick fixes for missing effects, out-of-range integers and missing enum cases.
