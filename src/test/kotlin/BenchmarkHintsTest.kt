@@ -1,6 +1,7 @@
 package dev.jetplugins.blood
 
 import com.google.gson.JsonParser
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import junit.framework.TestCase
 
 class BenchmarkHintsTest : TestCase() {
@@ -22,5 +23,12 @@ class BenchmarkHintsTest : TestCase() {
         )
         assertTrue(timingHint(benchRows(old, now).single())!!.contains("faster"))
         assertNull(timingHint(benchRows(plain, old).single()))
+    }
+}
+
+class BenchmarkRefreshTest : BasePlatformTestCase() {
+    fun testRefreshAfterComparison() {
+        myFixture.configureByText("bench.blood", "namespace demo\nfn bench_sum() {}")
+        restartBenchmarkHints(project)
     }
 }

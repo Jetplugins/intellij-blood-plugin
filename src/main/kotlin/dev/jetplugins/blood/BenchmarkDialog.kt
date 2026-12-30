@@ -18,8 +18,11 @@ internal fun BloodContext.benchmarkTable(
     val rows = benchRows(current, old)
     if (remember) {
         val byName = rows.take(2000).mapNotNull { r -> timingHint(r)?.let { r[0] to it } }.toMap()
-        project.putUserData(lastComparison, root.path to byName)
-        com.intellij.codeInsight.daemon.DaemonCodeAnalyzer.getInstance(project).restart()
+        val comparison = root.path to byName
+        if (project.getUserData(lastComparison) != comparison) {
+            project.putUserData(lastComparison, comparison)
+            restartBenchmarkHints(project)
+        }
     }
     if (rows.isEmpty()) {
         details(
