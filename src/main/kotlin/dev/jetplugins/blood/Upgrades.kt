@@ -1,8 +1,14 @@
 package dev.jetplugins.blood
 
+import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.ValidationInfo
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiManager
+import com.intellij.ui.components.JBTextField
+import com.intellij.ui.dsl.builder.*
 
 internal fun patchBlood(source: String, diff: String): String {
     val lines = source.split('\n')
@@ -37,13 +43,57 @@ internal fun patchBlood(source: String, diff: String): String {
     return (out + lines.drop(pos)).joinToString("\n")
 }
 
-internal fun BloodContext.upgrade() {
-    val from = ask("Migrate from Blood version", projectPin(root) ?: "0.0.26") ?: return
-    val to = ask("Target compiler version", release) ?: return
-    require(listOf(from, to).all { it.matches(Regex("""\d+\.\d+\.\d+""")) }) {
-        "Enter a version such as $release"
+class MigrationAction : DumbAwareAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = e.project?.basePath != null
     }
-    if (to == "0.0.27" && !checkGrants()) return
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val ctx = BloodContext(e.project ?: return, null, e.getData(CommonDataKeys.VIRTUAL_FILE))
+        ctx.safe { ctx.upgrade() }
+    }
+}
+
+private fun BloodContext.upgrade() {
+    val workspace = migrationWorkspace(root, java.io.File(project.basePath ?: root.path))
+    val current = JBTextField(projectPin(workspace?.parentFile) ?: projectPin(root) ?: "0.0.26", 14)
+    val target = JBTextField(release, 14)
+    val dialog =
+        object : DialogWrapper(project) {
+            init {
+                title = "Migrate Blood Compiler Version"
+                setOKButtonText("Preview Migration")
+                init()
+            }
+
+            override fun getPreferredFocusedComponent() = current
+
+            override fun createCenterPanel() = panel {
+                row("&Current version:") { cell(current).align(AlignX.FILL) }
+                row("&Target version:") { cell(target).align(AlignX.FILL) }
+                row { comment("Review changes before applying them to the package.") }
+            }
+
+            override fun doValidate(): ValidationInfo? {
+                for (field in listOf(current, target)) {
+                    if (!field.text.trim().matches(Regex("""\d+\.\d+\.\d+""")))
+                        return ValidationInfo("Enter a version such as $release", field)
+                }
+                if (current.text.trim() == target.text.trim())
+                    return ValidationInfo("Choose a different target version", target)
+                return null
+            }
+        }
+    if (!dialog.showAndGet()) return
+    val from = current.text.trim()
+    val to = target.text.trim()
+    if (to == "0.0.27") checkGrants(workspace) { previewMigration(from, to) }
+    else previewMigration(from, to)
+}
+
+private fun BloodContext.previewMigration(from: String, to: String) {
     cli(listOf("--json", "rewrite", "--from", from, "--to", to)) { raw ->
         val data = com.google.gson.JsonParser.parseString(raw).asJsonObject
         require(data.field("applied") == "false") { raw }

@@ -1,6 +1,8 @@
 package dev.jetplugins.blood
 
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import java.io.File
 
 internal data class ManifestEdge(
@@ -60,34 +62,55 @@ internal fun grantIssues(text: String, file: File): List<InsightRow> {
                 ?.replace(Regex(""",\s*"""), " → ") ?: file.name
         issues +=
             InsightRow(
-                "Grant source",
+                file.name,
                 line.toString(),
                 name,
-                file.name +
-                    " · Match the granted package’s source. Use source: .Blood or source: .Git { url: … } with an optional path. Then run migration again.",
+                "For an official package, add source: .Blood. For Git, copy the dependency’s .Git URL and optional path. Run migration again after editing.",
                 BloodLocation(file.path, line, 1, "Grant source"),
             )
     }
     return issues
 }
 
-internal fun BloodContext.checkGrants(): Boolean {
+internal fun migrationWorkspace(root: File, projectRoot: File): File? =
+    generateSequence(root) { it.parentFile }
+        .takeWhile { it.toPath().startsWith(projectRoot.toPath()) }
+        .map { it.resolve("workspace.blood") }
+        .firstOrNull { it.isFile }
+
+internal fun BloodContext.checkGrants(workspace: File?, onReady: () -> Unit) {
     FileDocumentManager.getInstance().saveAllDocuments()
-    val workspace =
-        generateSequence(root) { it.parentFile }
-            .takeWhile { it.path.startsWith(project.basePath ?: root.path) }
-            .map { it.resolve("workspace.blood") }
-            .firstOrNull { it.isFile }
-    val rows =
-        listOfNotNull(workspace, root.resolve("package.blood"))
-            .filter { it.isFile && it.length() < 1048576 }
-            .flatMap { grantIssues(it.readText(), it) }
-    if (rows.isEmpty()) return true
-    explore(
-        "Review grant sources",
-        "Blood 0.0.27 requires a source for every grant.\nCheck each dependency before granting access.",
-        rows,
-        listOf("Issue", "Line", "Dependency path"),
-    )
-    return false
+    object : Task.Backgroundable(project, "Checking Blood grant sources", true) {
+            private var rows = emptyList<InsightRow>()
+
+            override fun run(indicator: ProgressIndicator) {
+                rows =
+                    listOfNotNull(workspace, root.resolve("package.blood"))
+                        .filter { it.isFile && it.length() < 1048576 }
+                        .flatMap {
+                            indicator.checkCanceled()
+                            grantIssues(it.readText(), it)
+                        }
+            }
+
+            override fun onThrowable(error: Throwable) {
+                if (!this@checkGrants.project.isDisposed)
+                    fail(error.message ?: "Cannot read Blood manifest")
+            }
+
+            override fun onSuccess() {
+                if (this@checkGrants.project.isDisposed) return
+                safe {
+                    if (rows.isEmpty()) onReady()
+                    else
+                        explore(
+                            "Review Grant Sources",
+                            "Blood 0.0.27 requires a source for every grant.\nOpen each grant and match its source to the dependency.",
+                            rows,
+                            listOf("Manifest", "Line", "Dependency path"),
+                        )
+                }
+            }
+        }
+        .queue()
 }

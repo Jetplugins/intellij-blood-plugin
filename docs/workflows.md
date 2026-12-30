@@ -30,13 +30,15 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 **Manage Packages** uses the compiler’s offline catalog on 0.0.26 and 0.0.27. On earlier versions use the direct name or source option where supported. Review the compiler’s dry run and requested privileges. Transitive grants, callbacks and dependencies with custom sources may require additional manifest edits. **Dependencies and Capabilities** lists explicit dependency paths and grants. Attach cached sources for this session from **Manage Packages**. Fetch them first if absent.
 
-**Migrate Compiler Version** uses the configured target compiler's bundled migrations. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
+**Migrate Blood Compiler Version** uses the configured target compiler's bundled migrations. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
 
 ### Moving a project to Blood 0.0.27
 
 Open **Settings → Languages & Frameworks → Blood** and [select the 0.0.27 compiler](screenshots/blood27-settings.png). For UI previews, install the matching source archive under **UI Previews**. A pinned project can still select an older toolchain. The migration preview uses the selected binary directly.
 
-Use **Projects → Migrate Compiler Version**. Before running the rewrite, the plugin checks the active package and enclosing workspace for missing grant sources. Jump to each reported grant and match its source to the dependency. Use `source: .Blood` for official packages or `source: .Git { url: "…" }` with the matching optional repository path for Git packages. Review the dependency lock and capabilities, then run the preview again. Check external `.blood-version` pins separately.
+Choose **Tools → Blood → Projects → Migrate Blood Compiler Version**. [Review both versions](screenshots/blood27-migration.png) and choose **Preview Migration**. Before running the rewrite, the plugin checks the active package and enclosing workspace for missing grant sources in manifests smaller than 1 MiB.
+
+If [Review Grant Sources](screenshots/blood27-grants.png) opens, select a row and choose **Go to Source**. Match the grant’s source to the dependency. Use `source: .Blood` for official packages or `source: .Git { url: "…" }` with the matching optional repository path for Git packages. Review the dependency lock and capabilities, then run the preview again. Check external `.blood-version` pins separately.
 
 If the project still pins 0.0.26, use the 0.0.27 binary with `BLOOD_TOOLCHAIN=local` for `blood pkg update` after fixing the grants. Review the [upstream migration sheet](https://github.com/anomalyco/blood/releases/download/v0.0.27/UPGRADE.md) for manual changes, including explicit TLS and crypto services, stricter ownership checks and the new `.Random` requirement for `bsqlite` and `sql.sqlite`. After a WebAssembly trap, choose **Reset** to start a new instance.
 

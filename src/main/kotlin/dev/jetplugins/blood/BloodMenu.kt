@@ -243,7 +243,7 @@ class BloodMenu : DefaultActionGroup(), DumbAware {
             DefaultActionGroup("Projects", true).apply {
                 add(BloodTool("Manage Packages…") { packages() })
                 add(BloodTool("Dependencies and Capabilities…", BloodContext::dependencies))
-                add(BloodTool("Migrate Compiler Version…", BloodContext::upgrade))
+                add(ActionManager.getInstance().getAction("Blood.Migrate"))
             }
         )
         add(

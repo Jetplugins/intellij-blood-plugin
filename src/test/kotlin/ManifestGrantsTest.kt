@@ -4,6 +4,23 @@ import java.io.File
 import junit.framework.TestCase
 
 class ManifestGrantsTest : TestCase() {
+    fun testNearestWorkspaceWithinProject() {
+        val root = java.nio.file.Files.createTempDirectory("blood-migration").toFile()
+        try {
+            root.resolve("workspace.blood").writeText("Workspace {}")
+            val nested = root.resolve("member")
+            val pkg = nested.resolve("app").apply { mkdirs() }
+            assertNull(migrationWorkspace(pkg, nested))
+            assertEquals(root.resolve("workspace.blood"), migrationWorkspace(pkg, root))
+            val manifest = nested.resolve("workspace.blood")
+            manifest.writeText("""Workspace { toolchain: "0.0.25" }""")
+            assertEquals(manifest, migrationWorkspace(pkg, root))
+            assertEquals("0.0.25", projectPin(manifest.parentFile))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     fun testSources() {
         val text =
             """Workspace {
