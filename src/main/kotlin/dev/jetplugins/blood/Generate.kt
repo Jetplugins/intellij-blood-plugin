@@ -1,19 +1,45 @@
 package dev.jetplugins.blood
 
+// Defaults belong to the service contract. Layer methods receive the supplied arguments.
+private fun layerSignature(line: String): Pair<String, String>? {
+    val code = uiCode(line)
+    val head = Regex("""^\s*(?:pub\s+)?(fn\s+(\w+)\s*\()""").find(code) ?: return null
+    val args = mutableListOf<String>()
+    var start = head.range.last + 1
+    var depth = 0
+    var end = -1
+    for (i in start until code.length) {
+        val c = code[i]
+        if (depth == 0 && c in ",)") {
+            val arg = line.substring(start, if (end < 0) i else end).trim()
+            if (arg.isNotEmpty()) args += arg
+            if (c == ')') {
+                val tail = code.substring(i + 1).trim().removeSuffix(";")
+                if ('{' in tail && !Regex("""^[^{}]*\bfails\s*\{[^{}]*}$""").matches(tail))
+                    return null
+                val signature =
+                    head.groupValues[1] +
+                        args.joinToString() +
+                        ")" +
+                        if (tail.isBlank()) "" else " $tail"
+                return head.groupValues[2] to signature
+            }
+            start = i + 1
+            end = -1
+        } else if (c == '=' && depth == 0 && end < 0) end = i
+        else if (c in "([{" || c == '<' && end < 0) depth++
+        else if (c in ")]}" || c == '>' && end < 0 && code[i - 1] != '-') depth--
+    }
+    return null
+}
+
 internal fun serviceLayer(name: String, body: String, layer: String): String {
     require(valid(layer))
-    val operations =
-        Regex("""(?m)^\s*(?:pub\s+)?(fn\s+(\w+)\s*\([^)\n]*\)[^{}\n]*?(?:fails\s*\{[^}]*})?)\s*$""")
-            .findAll(body)
-            .toList()
+    val operations = body.lines().mapNotNull(::layerSignature)
     require(operations.isNotEmpty()) { "Select a service containing single-line operations." }
     return "layer $layer: $name {\n" +
-        operations.joinToString("\n") { op ->
-            "    " +
-                op.groupValues[1].trim() +
-                " {\n        // TODO implement " +
-                op.groupValues[2] +
-                "\n    }"
+        operations.joinToString("\n") { (op, signature) ->
+            "    $signature {\n        // TODO implement $op\n    }"
         } +
         "\n}"
 }
