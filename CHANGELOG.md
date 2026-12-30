@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- **IntelliJ compatibility.** Blood can load the test runner on IntelliJ 2026.3. Updated editor navigation, refactoring, benchmark hints, WebAssembly tool lookup, licensing, and run and debug configurations while retaining support for IntelliJ 2025.2.
+
 ## 2026.1.6 - 2026-12-30
 
 ### Added
