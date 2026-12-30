@@ -30,6 +30,21 @@ class InsightsDriverTest {
                     "0061736d0100000001070160027f7f017f030201000503010001071002036164640000066d656d6f727902000a09010700200020016a0b"
                 ),
         )
+        Files.writeString(
+            root.resolve("bench.txt"),
+            """{"target":"aarch64-apple-darwin","rows":[{"name":"search.bench_rank_candidates_by_relevance_and_publication_date","median_ns":431},{"name":"search.bench_index","median_ns":240},{"name":"search.bench_parse","median_ns":125}]}
+{"target":"aarch64-apple-darwin","rows":[{"name":"search.bench_rank_candidates_by_relevance_and_publication_date","median_ns":520,"p95_ns":568,"allocs":4,"buffer_copies":0,"insts":1054},{"name":"search.bench_index","median_ns":198,"p95_ns":233},{"name":"search.bench_parse","median_ns":125,"p95_ns":137},{"name":"search.bench_merge","median_ns":14.5,"p95_ns":19}]}""",
+        )
+        Files.writeString(
+            root.resolve("timeline.txt"),
+            """{"choices":[{"observation":{"history":[
+            {"step":1,"kind":"Fork","symbol":"catalog.search","task":"Primary","time_ns":0},
+            {"step":2,"kind":"Fork","symbol":"mirror.search","task":"Mirror","time_ns":18},
+            {"step":3,"kind":"Winner","symbol":"mirror.search","task":"Mirror","time_ns":364},
+            {"step":4,"kind":"Cancel","symbol":"catalog.search","task":"Primary","time_ns":366},
+            {"step":5,"kind":"Cleanup","symbol":"catalog.close","task":"Primary","time_ns":387}
+        ]}}]}""",
+        )
         val main = root.resolve("main.blood")
         Files.writeString(
             main,
@@ -157,6 +172,50 @@ pub fn main() {
                         captureDialog("module-small", "WebAssembly · app.wasm")
                         val close = driver.cast(button("Close").component, ServerCloseButton::class)
                         driver.withContext(OnDispatcher.EDT) { close.doClick(0) }
+                    }
+                }
+                for ((name, title) in
+                    listOf("bench" to "Blood Benchmarks", "timeline" to "VM Execution Timeline")) {
+                    openFile("$name.txt", singleProject(), waitForCodeAnalysis = false)
+                    ideFrame {
+                        val editor = codeEditorForFile("$name.txt")
+                        editor.setFocus()
+                        val length = editor.text.length
+                        driver.withContext(
+                            OnDispatcher.EDT,
+                            semantics = com.intellij.driver.model.LockSemantics.WRITE_ACTION,
+                        ) {
+                            driver
+                                .cast(editor.editor, InsightEditor::class)
+                                .getSelectionModel()
+                                .setSelection(0, length)
+                        }
+                        driver.invokeAction(
+                            "Blood.Report",
+                            now = false,
+                            component = editor.component,
+                        )
+                        ui.dialog(title = title) {
+                            button("Done").shouldBe(present)
+                            val d = driver.cast(component, Window::class)
+                            fun press(label: String) {
+                                val btn =
+                                    driver.cast(button(label).component, ServerCloseButton::class)
+                                driver.withContext(OnDispatcher.EDT) { btn.doClick(0) }
+                            }
+                            if (name == "timeline") {
+                                press("Next")
+                                press("Next")
+                            }
+                            Thread.sleep(600)
+                            captureDialog(name, title)
+                            driver.withContext(OnDispatcher.EDT) {
+                                d.setBounds(160, 140, 520, if (name == "bench") 360 else 475)
+                            }
+                            Thread.sleep(600)
+                            captureDialog("$name-small", title)
+                            press("Done")
+                        }
                     }
                 }
                 openFile("witness.txt", singleProject(), waitForCodeAnalysis = false)
