@@ -1,0 +1,345 @@
+{
+  "plugin": "Blood Pro",
+  "plugin_version": "2026.1.5 (unreleased development build at 689b3a0 with local changes)",
+  "ide": "IntelliJ IDEA Ultimate 2025.2 (IU-252.23892.409)",
+  "runtime": "macOS arm64 · Blood 0.0.27 · Red Hat LSP4IJ 0.21.0 · JetBrains UI Driver with the protected local test plugin",
+  "capture": "ScreenCaptureKit at 2×, restricted to the sample IDE and its windows. No upscaling. The control editor uses WebGPU. The report and migration examples use local fixtures with the language server disabled.",
+  "shots": [
+    {
+      "file": "raw/01-control-project.png",
+      "feature": "Edit a label from the live preview",
+      "caption": "Pick a switch in the live preview and update its label in Blood source.",
+      "project_view": true,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "gpu",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The real WebGPU checklist highlights Docs reviewed. The inspector proposes Documentation reviewed. The driver applied the change and verified the source text.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/01-control-project.png",
+        "source_sha256": "6108cc143a41f9ccbc151c89da244064a1adc781e1034d120187ca1b2af25f6a",
+        "callouts": [
+          "PICK A CONTROL · Select the switch in the running checklist.",
+          "UPDATE SOURCE · Apply the new label to the matching string in the editor."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/01-control-focus.png",
+      "feature": "Edit a label from the live preview",
+      "caption": "Pick a switch in the live preview and update its label in Blood source.",
+      "project_view": false,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "gpu",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The real WebGPU checklist highlights Docs reviewed. The inspector proposes Documentation reviewed. The driver applied the change and verified the source text.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/01-control-focus.png",
+        "source_sha256": "ca8017221bc83eb74e686fdac2cf77941ee0a3950280755f96634de8a7a67176",
+        "callouts": [
+          "PICK A CONTROL · Select the switch in the running checklist.",
+          "UPDATE SOURCE · Apply the new label to the matching string in the editor."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/02-ownership-project.png",
+      "feature": "See where a move may conflict with a borrow",
+      "caption": "Trace a borrow from its declaration to the last use of the view.",
+      "project_view": true,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The lifetime highlight spans lines 7–9. The selected possible conflict on line 8 moves destination before label is last used.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/02-ownership-project.png",
+        "source_sha256": "668848f2891c0186780989b518bc411f2cdb916c596551292e1f4e2f71739748",
+        "callouts": [
+          "VIEW LIFETIME · The highlight runs from the borrow to the last use of label.",
+          "POSSIBLE CONFLICT · Line 8 moves the value while the view is still in use."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/02-ownership-focus.png",
+      "feature": "See where a move may conflict with a borrow",
+      "caption": "Trace a borrow from its declaration to the last use of the view.",
+      "project_view": false,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The lifetime highlight spans lines 7–9. The selected possible conflict on line 8 moves destination before label is last used.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/02-ownership-focus.png",
+        "source_sha256": "97856a2535df061f5ad95c09105a82152f43505cafd3a59e86e5b466f02656a4",
+        "callouts": [
+          "VIEW LIFETIME · The highlight runs from the borrow to the last use of label.",
+          "POSSIBLE CONFLICT · Line 8 moves the value while the view is still in use."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/03-grants-project.png",
+      "feature": "Review grant sources before upgrading",
+      "caption": "Find missing grant sources before migrating to Blood 0.0.27.",
+      "project_view": true,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The migration check found three grants without a source in a package pinned to 0.0.26. The selected HTTP to TLS grant is on line 8.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/03-grants-project.png",
+        "source_sha256": "270525833d93c4aaad04fc664b99b2a62a5ccf79f2af71f3157696db9fee8813",
+        "callouts": [
+          "MANIFEST · Three grants need a package source for Blood 0.0.27.",
+          "GO TO SOURCE · Jump to the TLS grant on line 8 to check its origin."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/03-grants-focus.png",
+      "feature": "Review grant sources before upgrading",
+      "caption": "Find missing grant sources before migrating to Blood 0.0.27.",
+      "project_view": false,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The migration check found three grants without a source in a package pinned to 0.0.26. The selected HTTP to TLS grant is on line 8.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/03-grants-focus.png",
+        "source_sha256": "895608f66d75e4233bd1a3f7518a22927fd9bd7422b1e4547f5c9648ead29191",
+        "callouts": [
+          "MANIFEST · Three grants need a package source for Blood 0.0.27.",
+          "GO TO SOURCE · Jump to the TLS grant on line 8 to check its origin."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/04-trace-project.png",
+      "feature": "Follow a race between two tasks",
+      "caption": "Follow task creation, cancellation and cleanup in a saved VM trace.",
+      "project_view": true,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The sample VM history shows Mirror winning at step 3, followed by cancellation and cleanup of Primary.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/04-trace-project.png",
+        "source_sha256": "6ec8db9e3f67412043b083e2f96f08228fdd7230073445aab3ec7a3f31b4c93b",
+        "callouts": [
+          "TASK TIMELINE · Mirror wins before Primary is cancelled.",
+          "STEP 3 · Select an event to see its task, time and function."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/04-trace-focus.png",
+      "feature": "Follow a race between two tasks",
+      "caption": "Follow task creation, cancellation and cleanup in a saved VM trace.",
+      "project_view": false,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The sample VM history shows Mirror winning at step 3, followed by cancellation and cleanup of Primary.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/04-trace-focus.png",
+        "source_sha256": "3ad8aebb12e762ffd772e209fd45da5552dc0f408a9b41cb124b29a3ff5c4878",
+        "callouts": [
+          "TASK TIMELINE · Mirror wins before Primary is cancelled.",
+          "STEP 3 · Select an event to see its task, time and function."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/05-proof-project.png",
+      "feature": "Replay the path to a failed check",
+      "caption": "Step through a failed airlock check in Verification Explorer.",
+      "project_view": true,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The example witness has four states. Unlock opens the inner door one step before the override opens both doors.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/05-proof-project.png",
+        "source_sha256": "15f1e992ecc4cade45ad4d1259235e93016f48ab86c8efb65f0ad06abcf5dac5",
+        "callouts": [
+          "STATE PATH · Follow the shortest recorded route to both doors opening.",
+          "UNLOCK · Step 2 opens the inner door. Advance to see the override."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/05-proof-focus.png",
+      "feature": "Replay the path to a failed check",
+      "caption": "Step through a failed airlock check in Verification Explorer.",
+      "project_view": false,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The example witness has four states. Unlock opens the inner door one step before the override opens both doors.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/05-proof-focus.png",
+        "source_sha256": "a8d03b9a3b59e99ccdb9c7eb02d48aaa91770bcefe69e2ae33615dbc852cf02a",
+        "callouts": [
+          "STATE PATH · Follow the shortest recorded route to both doors opening.",
+          "UNLOCK · Step 2 opens the inner door. Advance to see the override."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/06-bench-project.png",
+      "feature": "Compare benchmarks against a baseline",
+      "caption": "Compare medians against a baseline and inspect P95 timings.",
+      "project_view": true,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "Two sample benchmark records show the median for rank_routes falling from 431 ns to 351 ns. These are example inputs, not product performance claims.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/06-bench-project.png",
+        "source_sha256": "adeec417fccbbb08e05b77e81ce6e639c6d27b2c263527e471ed5c4bb355a146",
+        "callouts": [
+          "MEDIAN TIME · Spot faster and slower functions in the second run.",
+          "SELECTED ROW · Inspect instructions, allocations and buffer copies."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/06-bench-focus.png",
+      "feature": "Compare benchmarks against a baseline",
+      "caption": "Compare medians against a baseline and inspect P95 timings.",
+      "project_view": false,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "popup",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "Two sample benchmark records show the median for rank_routes falling from 431 ns to 351 ns. These are example inputs, not product performance claims.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/06-bench-focus.png",
+        "source_sha256": "9768e6bb8269bf02d28df5275c4433de7e8438755dc72a60049c82fe11d7bf3d",
+        "callouts": [
+          "MEDIAN TIME · Spot faster and slower functions in the second run.",
+          "SELECTED ROW · Inspect instructions, allocations and buffer copies."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/07-wasm-project.png",
+      "feature": "Call a WebAssembly export inside IDEA",
+      "caption": "Run an exported Blood function and inspect module memory without leaving the IDE.",
+      "project_view": true,
+      "recommended": true,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "gpu",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The local WebAssembly console calls add with 17 and 25 and reports 42. The sample module was compiled with the Blood 0.0.27 compiler.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/07-wasm-project.png",
+        "source_sha256": "9e6080607309f78dd55f3111cb86e8f43b7efdef88e0e61bfa4773730c8df8b4",
+        "callouts": [
+          "CALL RESULT · The exported add function returns 42 for 17 and 25.",
+          "MODULE MEMORY · Inspect the first 64 bytes and the available exports."
+        ],
+        "visual_review": "passed"
+      }
+    },
+    {
+      "file": "raw/07-wasm-focus.png",
+      "feature": "Call a WebAssembly export inside IDEA",
+      "caption": "Run an exported Blood function and inspect module memory without leaving the IDE.",
+      "project_view": false,
+      "recommended": false,
+      "theme": "dark",
+      "capture_method": "native-hidpi",
+      "surface": "gpu",
+      "logical_width": 1280,
+      "logical_height": 800,
+      "native_scale": 2,
+      "evidence": "The local WebAssembly console calls add with 17 and 25 and reports 42. The sample module was compiled with the Blood 0.0.27 compiler.",
+      "visual_review": "passed",
+      "annotated": {
+        "file": "annotated/07-wasm-focus.png",
+        "source_sha256": "fa3a41db99015f703941a6145828f9f5d331bab325b7507c8c813db1b0f4c323",
+        "callouts": [
+          "CALL RESULT · The exported add function returns 42 for 17 and 25.",
+          "MODULE MEMORY · Inspect the first 64 bytes and the available exports."
+        ],
+        "visual_review": "passed"
+      }
+    }
+  ]
+}
