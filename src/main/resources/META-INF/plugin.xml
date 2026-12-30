@@ -77,6 +77,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <intentionAction><className>dev.jetplugins.blood.CreateUiFixture</className><category>Blood</category><descriptionDirectoryName>CreateUiFixture</descriptionDirectoryName><skipBeforeAfter>true</skipBeforeAfter></intentionAction>
     <runLineMarkerContributor language="Blood" implementationClass="dev.jetplugins.blood.Gutter"/>
     <codeInsight.inlayProvider language="Blood" implementationClass="dev.jetplugins.blood.EffectHints"/>
+    <codeInsight.inlayProvider language="Blood" implementationClass="dev.jetplugins.blood.BenchmarkHints"/>
     <localInspection language="Blood" shortName="BloodEffect" displayName="Missing call effects" groupName="Blood" enabledByDefault="true" level="WARNING" implementationClass="dev.jetplugins.blood.EffectInspection"/>
     <localInspection language="Blood" shortName="BloodMissingCases" displayName="Missing enum cases" groupName="Blood" enabledByDefault="true" level="WARNING" implementationClass="dev.jetplugins.blood.MissingCasesInspection"/>
     <localInspection language="Blood" shortName="BloodRange" displayName="Out-of-range integer for a refined type" groupName="Blood" enabledByDefault="true" level="WARNING" implementationClass="dev.jetplugins.blood.RangeInspection"/>

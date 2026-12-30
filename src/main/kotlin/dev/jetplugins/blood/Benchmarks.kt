@@ -1,12 +1,7 @@
 package dev.jetplugins.blood
 
 import com.google.gson.*
-import com.intellij.openapi.ui.DialogWrapper
-import com.intellij.ui.components.*
-import com.intellij.ui.table.JBTable
-import com.intellij.util.ui.JBUI
 import java.util.Locale
-import javax.swing.table.DefaultTableModel
 
 internal fun benchRows(current: JsonObject, old: JsonObject?): List<Array<String>> {
     val previous =
@@ -37,57 +32,24 @@ internal fun benchRows(current: JsonObject, old: JsonObject?): List<Array<String
 internal fun BloodContext.benchmarks() {
     val choices =
         listOf("Run benchmarks", "Save baseline", "Compare with baseline", "Browse saved results")
-    fun table(current: JsonObject, old: JsonObject?, label: String) {
-        val model =
-            object :
-                DefaultTableModel(
-                    arrayOf(
-                        "Benchmark",
-                        "Base ns",
-                        "Median ns",
-                        "Change",
-                        "P95 ns",
-                        "Instructions",
-                        "Allocations",
-                        "Copies",
-                    ),
-                    0,
-                ) {
-                override fun isCellEditable(row: Int, column: Int) = false
-            }
-        benchRows(current, old).forEach { model.addRow(it) }
-        object : DialogWrapper(project) {
-                init {
-                    title = "Blood Benchmarks · " + current.field("target") + " · " + label
-                    init()
-                }
-
-                override fun createActions(): Array<javax.swing.Action> = arrayOf(okAction)
-
-                override fun createCenterPanel() =
-                    JBScrollPane(
-                            JBTable(model).apply {
-                                autoCreateRowSorter = true
-                                autoResizeMode = javax.swing.JTable.AUTO_RESIZE_OFF
-                                columnModel.getColumn(0).preferredWidth = 240
-                                for (i in 1..7) columnModel.getColumn(i).preferredWidth = 96
-                                accessibleContext.accessibleName = "Benchmark comparison"
-                            }
-                        )
-                        .apply { preferredSize = JBUI.size(940, 300) }
-            }
-            .show()
-    }
     choose("Blood Benchmarks", choices) { op ->
         val index = choices.indexOf(op)
         val store = root.resolve(".blood/bench")
         fun run(args: List<String>, old: JsonObject? = null) {
             json("bench", *args.toTypedArray(), failed = true) { r ->
-                val current =
-                    r.get("baseline")?.takeIf { it.isJsonObject }?.asJsonObject
-                        ?: error(r.toString())
-                table(current, old, r.field("status"))
-                if (r.field("exit_code") != "0" || r.get("notes")?.toString() != "[]")
+                val current = timingData(r)
+                benchmarkTable(
+                    current,
+                    old,
+                    if (old != null)
+                        "Compared with " + java.io.File(args.last()).nameWithoutExtension
+                    else "Latest run",
+                    true,
+                )
+                if (
+                    (r.has("exit_code") && r.field("exit_code") != "0") ||
+                        r.get("notes")?.asJsonArray?.size()?.let { it > 0 } == true
+                )
                     details("Benchmark diagnostics", r.get("notes").toString())
             }
         }
@@ -122,7 +84,7 @@ internal fun BloodContext.benchmarks() {
                     val before =
                         JsonParser.parseString(file.readLines().last { it.isNotBlank() })
                             .asJsonObject
-                    if (index == 3) table(before, null, name)
+                    if (index == 3) benchmarkTable(before, null, name)
                     else run(listOf("--compare", file.absolutePath), before)
                 }
         }
