@@ -41,6 +41,7 @@ class WorkspaceCorpusTest : BasePlatformTestCase() {
                 when (dir.name) {
                     "blood-corpus",
                     "blood-0.0.23" -> 6135
+                    "blood-0.0.27" -> 6774
                     "bloodshot-corpus" -> 890
                     "thorn" -> 37
                     "bpack" -> 43

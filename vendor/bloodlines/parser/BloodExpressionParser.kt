@@ -154,7 +154,7 @@ internal abstract class BloodExpressionParser(b: PsiBuilder) : BloodPatternParse
             if (open.size < MAX_CHAIN) open.add(m) else m?.drop()
             advance()
             m = mark()
-            if (newlineBefore() || operandIsMissing()) {
+            if (operandIsMissing()) {
                 error("`??` needs a fallback after it: write (f()?)? to unwrap both fails and Option")
                 break
             }
