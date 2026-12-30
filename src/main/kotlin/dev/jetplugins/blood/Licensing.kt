@@ -1,8 +1,7 @@
 package dev.jetplugins.blood
 
 import com.google.gson.JsonParser
-import com.intellij.ide.plugins.PluginManagerCore
-import com.intellij.openapi.extensions.PluginId
+import com.intellij.ide.plugins.cl.PluginAwareClassLoader
 import com.intellij.ui.LicensingFacade
 import java.security.MessageDigest
 import java.security.Signature
@@ -15,11 +14,12 @@ import java.util.Base64
  * for this product and release (including trials).
  */
 internal object Licensing {
-    private val id = PluginId.getId("dev.jetplugins.blood")
     private val cache = LicenseCache()
 
     fun problem(): String? {
-        val descriptor = PluginManagerCore.getPlugin(id) ?: return "Blood Pro is unavailable"
+        val descriptor = (javaClass.classLoader as? PluginAwareClassLoader)?.pluginDescriptor
+        if (descriptor?.pluginId?.idString != "dev.jetplugins.blood")
+            return "Blood Pro is unavailable"
         // Only the local development and UI fixture archives omit the paid descriptor.
         val product = descriptor.productCode ?: return null
         val facade =
