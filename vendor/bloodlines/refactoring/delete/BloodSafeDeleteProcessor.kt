@@ -4,7 +4,7 @@
 
 package dev.jetplugins.blood.engine.refactoring.delete
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
@@ -113,9 +113,9 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     // ------------------------------------------------------------------
 
     fun analyze(element: PsiElement): BloodSafeDeleteAnalysis {
-        return ReadAction.compute<BloodSafeDeleteAnalysis, RuntimeException> {
+        return runReadAction {
             val target = targetFor(element)
-                ?: return@compute BloodSafeDeleteAnalysis(
+                ?: return@runReadAction BloodSafeDeleteAnalysis(
                     target = null,
                     supported = false,
                     plan = null,
@@ -127,7 +127,7 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     }
 
     fun analyzeTarget(target: BloodDeleteTarget): BloodSafeDeleteAnalysis {
-        return ReadAction.compute<BloodSafeDeleteAnalysis, RuntimeException> {
+        return runReadAction {
             analyzeTargetInternal(target)
         }
     }
@@ -135,7 +135,7 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     fun canDelete(element: PsiElement): Boolean = analyze(element).isSafe
 
     fun delete(element: PsiElement): BloodSafeDeleteOutcome {
-        val target = ReadAction.compute<BloodDeleteTarget?, RuntimeException> { targetFor(element) }
+        val target = runReadAction { targetFor(element) }
             ?: return BloodSafeDeleteOutcome.Refused(
                 BloodSafeDeleteAnalysis(
                     target = null,

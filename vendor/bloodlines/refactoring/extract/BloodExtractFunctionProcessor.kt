@@ -4,7 +4,7 @@
 
 package dev.jetplugins.blood.engine.refactoring.extract
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
@@ -78,7 +78,7 @@ class BloodExtractFunctionProcessor(private val project: Project) {
         if (file !is BloodFile) return ExtractFunctionResult.Failure("Extract Function is only available for Blood files.")
         BloodRefactorText.commit(file)
         val plan = try {
-            ReadAction.compute<Plan, RuntimeException> { FunctionExtraction(project, file).plan(selection, name) }
+            runReadAction { FunctionExtraction(project, file).plan(selection, name) }
         } catch (e: BloodExtractionException) {
             return ExtractFunctionResult.Failure(e.message!!)
         }
@@ -94,7 +94,7 @@ class BloodExtractFunctionProcessor(private val project: Project) {
     fun suggestName(file: PsiFile, selection: TextRange): String? {
         if (file !is BloodFile) return null
         return try {
-            ReadAction.compute<String, RuntimeException> { FunctionExtraction(project, file).plan(selection, null).result.name }
+            runReadAction { FunctionExtraction(project, file).plan(selection, null).result.name }
         } catch (_: BloodExtractionException) {
             null
         }

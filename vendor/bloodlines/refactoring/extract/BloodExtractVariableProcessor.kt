@@ -4,7 +4,7 @@
 
 package dev.jetplugins.blood.engine.refactoring.extract
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
@@ -71,7 +71,7 @@ class BloodExtractVariableProcessor(private val project: Project) {
         }
         BloodRefactorText.commit(file)
         val plan = try {
-            ReadAction.compute<Plan, RuntimeException> { buildPlan(file, selection, name, replaceAdditionalIdentical) }
+            runReadAction { buildPlan(file, selection, name, replaceAdditionalIdentical) }
         } catch (e: BloodExtractionException) {
             return ExtractVariableResult.Failure(e.message!!)
         }
@@ -95,7 +95,7 @@ class BloodExtractVariableProcessor(private val project: Project) {
     fun suggestName(file: PsiFile, selection: TextRange): String? {
         if (!BloodRefactorText.isBloodFile(file)) return null
         return try {
-            ReadAction.compute<String, RuntimeException> { buildPlan(file, selection, null, false).name }
+            runReadAction { buildPlan(file, selection, null, false).name }
         } catch (_: BloodExtractionException) {
             null
         }
