@@ -64,7 +64,12 @@ function reset() {
     }
     if (data.exports) el('log').textContent = '';
     log(data.error || data.message);
-    enable(el('names').length > 0);
+    if (data.retired) {
+      worker.terminate();
+      el('memory').textContent = 'Instance retired';
+      el('reset').focus();
+    }
+    enable(!data.retired && el('names').length > 0);
     document.title = data.error ? 'Module error' : 'Module ready';
   };
   send({init:true});

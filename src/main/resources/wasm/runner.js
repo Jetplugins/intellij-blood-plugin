@@ -14,6 +14,7 @@ function memory() {
 self.onmessage = async ({data}) => {
   try {
     if (data.init) {
+      instance = undefined;
       const module = await WebAssembly.compile(await (await fetch('module.wasm')).arrayBuffer());
       const imports = WebAssembly.Module.imports(module);
       const exports = WebAssembly.Module.exports(module);
@@ -24,6 +25,10 @@ self.onmessage = async ({data}) => {
       instance = await WebAssembly.instantiate(module);
       postMessage({exports, memory: memory(), message: 'Module ready'});
     } else {
+      if (!instance) {
+        postMessage({retired: true, error: 'Reset the module before calling another export.'});
+        return;
+      }
       const fn = instance.exports[data.name];
       const input = data.values.trim();
       const args = input ? input.split(/[,\s]+/).map(x => {
@@ -36,5 +41,10 @@ self.onmessage = async ({data}) => {
       postMessage({memory: memory(), message: data.name + '(' + input + ')  →  ' +
         (value === undefined ? 'completed' : String(value))});
     }
-  } catch (e) { postMessage({error: e.message}); }
+  } catch (e) {
+    if (e instanceof WebAssembly.RuntimeError) {
+      instance = undefined;
+      postMessage({retired: true, error: 'WebAssembly trap · ' + e.message + '. Reset to start a fresh instance.'});
+    } else postMessage({error: e.message});
+  }
 };
