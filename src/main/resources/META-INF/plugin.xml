@@ -115,4 +115,10 @@ to configure the compiler and language server. Debugging also requires <code>lld
       <add-to-group group-id="ToolsMenu" anchor="last"/>
     </action>
  </actions>
+ <projectListeners>
+    <listener class="dev.jetplugins.blood.DeriveUpdates" topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+ </projectListeners>
+ <applicationListeners>
+    <listener class="dev.jetplugins.blood.DeriveUpdates" topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
+ </applicationListeners>
 </idea-plugin>

@@ -13,11 +13,26 @@ internal data class GeneratedMembers(
     val type: String,
     val code: VirtualFile,
     val offsets: Map<String, Int>,
-)
+    val source: VirtualFile?,
+    val stamp: Long?,
+) {
+    fun current(): Boolean {
+        val f = source ?: return true
+        val manager = com.intellij.openapi.fileEditor.FileDocumentManager.getInstance()
+        return f.isValid &&
+            f.modificationStamp == stamp &&
+            manager.getCachedDocument(f)?.let { manager.isDocumentUnsaved(it) } != true
+    }
+}
 
 internal val expansions = Key.create<List<GeneratedMembers>>("blood.members")
 
-internal fun BloodContext.indexExpansion(symbol: String, generated: VirtualFile, code: String) {
+internal fun BloodContext.indexExpansion(
+    symbol: String,
+    generated: VirtualFile,
+    code: String,
+    source: VirtualFile? = null,
+) {
     val methods =
         Regex("""\bfn\s+(\w+)\s*(?:<[^>]+>)?\s*\(""")
             .findAll(uiCode(code))
@@ -26,7 +41,8 @@ internal fun BloodContext.indexExpansion(symbol: String, generated: VirtualFile,
                 matches.singleOrNull()?.let { name to it.groups[1]!!.range.first }
             }
             .toMap()
-    val info = GeneratedMembers(root.path, symbol, generated, methods)
+    val info =
+        GeneratedMembers(root.path, symbol, generated, methods, source, source?.modificationStamp)
     project.putUserData(
         expansions,
         (listOf(info) +
@@ -45,7 +61,9 @@ private fun members(position: PsiElement): GeneratedMembers? {
     val f = position.containingFile.originalFile
     val root = f.virtualFile?.manifest()?.parent?.path ?: project.basePath
     val ns = f.ns(position.textOffset)
-    return cache.singleOrNull { it.scope == root && (it.type == path || it.type == "$ns.$path") }
+    return cache.singleOrNull {
+        it.current() && it.scope == root && (it.type == path || it.type == "$ns.$path")
+    }
 }
 
 class GeneratedCompletion : CompletionContributor() {
