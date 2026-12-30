@@ -36,11 +36,19 @@ internal fun BloodContext.playground() {
             "Run scratch file",
             "Evaluate selected standalone expression",
             "Run documentation example",
+            "Open runnable example…",
         )
     choose("Blood Playground", modes) { choice ->
         val i = modes.indexOf(choice)
         if (i == 0) {
             show("Scratch.blood", scriptMain("2u64 + 3u64"), true)
+            return@choose
+        }
+        if (i == 4) {
+            choose("Runnable examples · edit, then Run scratch file", examples.keys.toList()) { name
+                ->
+                show(name + ".blood", examples.getValue(name), true)
+            }
             return@choose
         }
         val ed = editor ?: error("Open a scratch file or select an expression.")
