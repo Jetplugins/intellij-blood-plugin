@@ -59,23 +59,31 @@ internal fun BloodContext.assembly() {
         val key = root.path + "#" + entry + "#" + symbol
         val old = project.getUserData(asmHistory)?.takeIf { it.first == key }?.second
         project.putUserData(asmHistory, key to output)
-        val compare =
-            old != null &&
-                confirm(
-                    "Compare against previous assembly? Cancel to see the source instead.",
-                    "Compare",
-                )
-        val c = DiffContentFactory.getInstance()
-        DiffManager.getInstance()
-            .showDiff(
-                project,
-                SimpleDiffRequest(
-                    symbol,
-                    if (compare) c.create(old) else c.create(project, source, BloodFileType),
-                    c.create(output),
-                    if (compare) "Previous" else "Source",
-                    "Assembly",
-                ),
+        val modes =
+            listOfNotNull(
+                "SIMD and bounds",
+                "Compare with source",
+                if (old != null) "Compare with previous assembly" else null,
             )
+        choose("Assembly · $symbol", modes) { mode ->
+            if (mode == modes.first()) {
+                vectorView(output)
+                return@choose
+            }
+            val compare = old != null && mode == modes.last()
+            val c = DiffContentFactory.getInstance()
+            DiffManager.getInstance()
+                .showDiff(
+                    project,
+                    SimpleDiffRequest(
+                        symbol,
+                        if (compare) c.create(requireNotNull(old))
+                        else c.create(project, source, BloodFileType),
+                        c.create(output),
+                        if (compare) "Previous" else "Source",
+                        "Assembly",
+                    ),
+                )
+        }
     }
 }
