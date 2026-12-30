@@ -92,6 +92,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <languageMapping language="Blood" languageId="blood" serverId="blood-lsp"/>
  </extensions>
  <actions>
+    <action id="Blood.Borrow" class="dev.jetplugins.blood.BorrowAction" text="Visualize Blood Ownership"><add-to-group group-id="EditorPopupMenu" anchor="last"/></action>
     <group id="Blood.Tools" class="dev.jetplugins.blood.BloodMenu" text="Blood" popup="true"><add-to-group group-id="ToolsMenu" anchor="last"/></group>
     <action id="Blood.Preview" class="dev.jetplugins.blood.UiPreviewAction" text="Preview Blood UI"><add-to-group group-id="EditorPopupMenu" anchor="last"/></action>
     <action id="Blood.Move" class="dev.jetplugins.blood.MoveDeclaration" text="Move Blood Declaration…">

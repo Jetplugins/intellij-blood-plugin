@@ -68,35 +68,21 @@ internal fun BloodContext.ownership() {
                             },
                         )
                     else
-                        choose("Move and borrow locations", places) {
-                            goto(it.path, it.line, it.column)
-                        }
+                        explore(
+                            "Ownership conflicts",
+                            "Compiler findings · Select a reported location to open the source.",
+                            places.map {
+                                InsightRow(
+                                    "Compiler",
+                                    it.line.toString(),
+                                    it.reason,
+                                    it.toString(),
+                                    it,
+                                )
+                            },
+                        )
                 }
-            1 -> {
-                val psi = sourceFile()
-                val target = psi.findElementAt(offset)?.target() ?: error("Select a binding.")
-                val doc = editor!!.document
-                val uses = psi.names().filter { it == target || it.target() == target }
-                val locations = uses.map { n ->
-                    val line = doc.getLineNumber(n.textOffset)
-                    val start = doc.getLineStartOffset(line)
-                    val kind =
-                        if (n == target) "Declaration"
-                        else
-                            when (n.prevCode()?.text) {
-                                "move" -> "Move"
-                                "mut" -> "Mutable access"
-                                else -> "Use"
-                            }
-                    BloodLocation(
-                        psi.virtualFile.path,
-                        line + 1,
-                        n.textOffset - start + 1,
-                        kind + "    " + text.substring(start, doc.getLineEndOffset(line)).trim(),
-                    )
-                }
-                choose("Uses of " + target.text, locations) { goto(it.path, it.line, it.column) }
-            }
+            1 -> borrowTimeline()
             else -> {
                 val sel = editor!!.selectionModel
                 val id =
