@@ -53,6 +53,23 @@ class ServerTest : BasePlatformTestCase() {
         assertEquals(project.tools().compiler, project.tools().binary())
     }
 
+    fun testExternalToolsRespectPathOrderAndIgnoreUnusableEntries() {
+        val name = if (SystemInfo.isWindows) "wasmtime.exe" else "wasmtime"
+        val first = root.resolve("first bin").apply { mkdir() }.resolve(name)
+        val next = root.resolve("second bin").apply { mkdir() }.resolve(name)
+        val path = listOf("", ".", first.parent, next.parent).joinToString(File.pathSeparator)
+        assertNull(findExecutable(name, path))
+        next.writeText("stub")
+        next.setExecutable(true)
+        first.mkdir()
+        assertEquals(next, findExecutable(name, path))
+        first.delete()
+        first.writeText("stub")
+        if (!SystemInfo.isWindows) assertEquals(next, findExecutable(name, path))
+        first.setExecutable(true)
+        assertEquals(first, findExecutable(name, path))
+    }
+
     fun testRepeatedEditorLookupsCacheMissesAndHits() {
         var scans = 0
         val cache = CompilerLookup { if (++scans == 1) "" else "/bin/blood" }

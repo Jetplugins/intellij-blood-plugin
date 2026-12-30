@@ -35,15 +35,23 @@ internal val nixOS by lazy {
             })
 }
 
-internal fun findBlood(installs: List<File>, path: String, preferPath: Boolean): String {
-    val dirs = path.split(File.pathSeparator).map(::File).filter { it.isAbsolute }
-    return (if (preferPath) dirs + installs else installs + dirs)
-        .asSequence()
-        .map { File(it, executableName) }
-        .firstOrNull { it.isFile && it.canExecute() }
-        ?.absolutePath
-        .orEmpty()
+internal fun findExecutable(
+    name: String,
+    path: String,
+    installs: List<File> = emptyList(),
+    preferPath: Boolean = true,
+): File? {
+    val dirs =
+        path
+            .splitToSequence(File.pathSeparatorChar)
+            .map { File(if (SystemInfo.isWindows) it.removeSurrounding("\"") else it) }
+            .filter { it.isAbsolute }
+    val search = if (preferPath) dirs + installs else installs.asSequence() + dirs
+    return search.map { File(it, name) }.firstOrNull { it.isFile && it.canExecute() }
 }
+
+internal fun findBlood(installs: List<File>, path: String, preferPath: Boolean): String =
+    findExecutable(executableName, path, installs, preferPath)?.absolutePath.orEmpty()
 
 fun detect(): String =
     findBlood(

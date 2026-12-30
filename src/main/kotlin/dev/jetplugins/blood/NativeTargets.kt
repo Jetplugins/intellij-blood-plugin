@@ -1,6 +1,8 @@
 package dev.jetplugins.blood
 
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.util.EnvironmentUtil
 import java.io.File
 import java.nio.file.Files
 
@@ -26,8 +28,10 @@ internal fun BloodContext.wasm() {
             }
             val tool = if (i == 2) "wasmtime" else "wasm-objdump"
             val binary =
-                com.intellij.execution.configurations.PathEnvironmentVariableUtil.findInPath(tool)
-                    ?: error("Install $tool and add it to PATH.")
+                findExecutable(
+                    if (SystemInfo.isWindows) "$tool.exe" else tool,
+                    EnvironmentUtil.getValue("PATH").orEmpty(),
+                ) ?: error("Install $tool and add it to PATH.")
             external(binary, listOf(if (i == 2) "run" else "-x", file.path))
         } else {
             val target = if (i == 0) "wasm32-wasip1" else "wasm32-unknown-unknown"
