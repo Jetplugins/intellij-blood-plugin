@@ -5,18 +5,30 @@ import com.intellij.codeInspection.*
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.*
+import com.intellij.psi.util.*
 import com.intellij.ui.components.JBLabel
 import dev.jetplugins.blood.engine.BloodTypes as E
 import dev.jetplugins.blood.generated.BloodTypes as T
 
 internal fun declaredEffects(fn: NameNode): Map<String, List<String>> {
-    if (fn.kind != "fn" || fn.body() == null) return emptyMap()
-    return effectClause.findAll(uiCode(effectHeader(fn))).associate { m ->
-        m.groupValues[1] to
-            m.groupValues[2]
-                .split(',')
-                .map { it.trim() }
-                .filter { it.matches(Regex("""\w+(\.\w+)*""")) }
+    if (fn.kind != "fn") return emptyMap()
+    return CachedValuesManager.getCachedValue(fn) {
+        val file = fn.containingFile
+        val body = fn.body()
+        val header =
+            if (body == null) ""
+            else file.viewProvider.contents.subSequence(fn.textOffset, body.textOffset).toString()
+        val result =
+            if ("needs" !in header && "fails" !in header) emptyMap()
+            else
+                effectClause.findAll(uiCode(header)).associate { m ->
+                    m.groupValues[1] to
+                        m.groupValues[2]
+                            .split(',')
+                            .map { it.trim() }
+                            .filter { it.matches(Regex("""\w+(\.\w+)*""")) }
+                }
+        CachedValueProvider.Result.create(result, file)
     }
 }
 
@@ -34,8 +46,14 @@ internal fun testProviders(services: List<String>, diskFailure: Boolean = false)
 
 internal fun callEffects(call: NameNode): Map<String, List<String>> {
     if (call.kind != null || call.nextCode()?.node?.elementType != T.ARGUMENTS) return emptyMap()
-    val target = call.target() ?: return emptyMap()
-    return declaredEffects(target)
+    if (com.intellij.openapi.project.DumbService.isDumb(call.project)) return emptyMap()
+    return CachedValuesManager.getCachedValue(call) {
+        CachedValueProvider.Result.create(
+            call.target()?.let(::declaredEffects).orEmpty(),
+            PsiModificationTracker.MODIFICATION_COUNT,
+            call.containingFile,
+        )
+    }
 }
 
 class EffectHints : InlayHintsProvider<NoSettings> {

@@ -30,4 +30,28 @@ class EffectInsightTest : BasePlatformTestCase() {
         assertTrue(f.text, f.text.contains("provide { std.sys.MemFs } { save() }"))
         assertTrue(missingEffects(f.names().last()).isEmpty())
     }
+
+    fun testRepeatedCallsAndInvalidation() {
+        val f =
+            myFixture.configureByText(
+                "repeat.blood",
+                "fn read() needs { std.sys.Fs } {}\nfn outer(){ if true { " +
+                    "read()\n".repeat(300) +
+                    "} }",
+            )
+        val calls = f.names().filter { it.kind == null && it.text == "read" }
+        assertEquals(300, calls.size)
+        val effects = callEffects(calls.first())
+        for (call in calls) {
+            assertSame(effects, callEffects(call))
+            assertEquals("outer", CallGraph.owner(call)?.name)
+        }
+        val doc = myFixture.editor.document
+        val i = doc.text.indexOf("Fs")
+        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
+            doc.replaceString(i, i + 2, "Clock")
+        }
+        com.intellij.psi.PsiDocumentManager.getInstance(project).commitDocument(doc)
+        assertEquals(listOf("std.sys.Clock"), callEffects(f.names().last())["needs"])
+    }
 }

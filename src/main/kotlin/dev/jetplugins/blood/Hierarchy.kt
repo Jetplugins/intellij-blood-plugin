@@ -6,14 +6,26 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.project.Project
 import com.intellij.psi.*
 import com.intellij.psi.search.searches.ReferencesSearch
+import com.intellij.psi.util.*
 import dev.jetplugins.blood.generated.BloodTypes as T
 import javax.swing.JTree
 
 internal object CallGraph {
-    fun owner(place: PsiElement) =
-        place.containingFile.names().lastOrNull {
-            it.kind == "fn" && it.body()?.textRange?.contains(place.textRange) == true
-        }
+    fun owner(place: PsiElement): NameNode? {
+        val file = place.containingFile
+        val owners =
+            CachedValuesManager.getCachedValue(file) {
+                val functions =
+                    file
+                        .names()
+                        .asSequence()
+                        .filter { it.kind == "fn" }
+                        .mapNotNull { fn -> fn.body()?.let { it to fn } }
+                        .toMap()
+                CachedValueProvider.Result.create(functions, file)
+            }
+        return generateSequence(place) { it.parent }.firstNotNullOfOrNull { owners[it] }
+    }
 
     fun callers(target: PsiElement) =
         ReferencesSearch.search(target)
