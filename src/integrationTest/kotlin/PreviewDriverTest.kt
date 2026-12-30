@@ -242,6 +242,22 @@ class PreviewDriverTest {
                     waitFor("Stopped", 10.seconds) {
                         x("//div[@accessiblename='Preview stopped']").present()
                     }
+                    editor.setFocus()
+                    driver.invokeAction("Blood.Settings", now = false, component = editor.component)
+                    ui.dialog(title = "Settings", titleContains = true) {
+                        button("Install Blood 0.0.27…").shouldBe(present)
+                        val settings = driver.cast(component, Window::class)
+                        driver.withContext(OnDispatcher.EDT) {
+                            settings.setBounds(70, 75, 960, 700)
+                        }
+                        Thread.sleep(800)
+                        val title =
+                            driver.withContext(OnDispatcher.EDT) {
+                                driver.cast(component, PreviewSettingsDialog::class).getTitle()
+                            }
+                        captureDialog("blood27-settings", title)
+                        press(button("Cancel").component)
+                    }
                 }
             }
     }
@@ -304,4 +320,9 @@ interface PreviewThemes {
 @Remote("javax.swing.text.JTextComponent")
 interface PreviewText {
     fun setText(value: String)
+}
+
+@Remote("java.awt.Dialog")
+interface PreviewSettingsDialog {
+    fun getTitle(): String
 }
