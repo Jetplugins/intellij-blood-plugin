@@ -62,7 +62,10 @@ class ToolchainTest : TestCase() {
             val before = source.readText()
             val manifest = root.resolve("package.blood").readText()
             val definition = requireNotNull(definitionFile(name, execute("show", name)))
-            assertTrue(definition.content.contains("find_sub_in"))
+            val text = definition.content.toString()
+            assertTrue(text.contains("fn $name(s: str, needle: str) -> bool {"))
+            assertTrue(text.substringAfter('{').substringBeforeLast('}').isNotBlank())
+            assertFalse(definition.isWritable)
             assertEquals(before, source.readText())
             assertEquals(manifest, root.resolve("package.blood").readText())
             assertTrue(
