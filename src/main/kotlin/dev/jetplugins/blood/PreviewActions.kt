@@ -157,7 +157,7 @@ internal fun launchUi(project: Project, file: VirtualFile, offset: Int) {
     fun split() = manager.getAllEditors(file).filterIsInstance<UiSplit>().firstOrNull()
     if (split() == null) {
         manager.closeFile(file)
-        manager.openFile(file, true)
+        OpenFileDescriptor(project, file).navigateInEditor(project, true)
     }
     val ui =
         split()
@@ -255,15 +255,12 @@ size = "Fit"
                 )
                 vf
             }
-        FileEditorManager.getInstance(project)
-            .openTextEditor(
-                OpenFileDescriptor(
-                    project,
-                    file,
-                    FileDocumentManager.getInstance().getDocument(file)?.textLength ?: 0,
-                ),
-                true,
+        OpenFileDescriptor(
+                project,
+                file,
+                FileDocumentManager.getInstance().getDocument(file)?.textLength ?: 0,
             )
+            .navigateInEditor(project, true)
     }
 }
 

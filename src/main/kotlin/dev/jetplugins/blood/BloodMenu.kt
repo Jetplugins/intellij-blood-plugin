@@ -109,7 +109,7 @@ internal class BloodContext(val project: Project, val editor: Editor?, val file:
             if (name.endsWith(".blood")) LightVirtualFile(name, BloodFileType, body)
             else LightVirtualFile(name, body)
         vf.isWritable = editable
-        FileEditorManager.getInstance(project).openFile(vf, true)
+        OpenFileDescriptor(project, vf).navigateInEditor(project, true)
         return vf
     }
 

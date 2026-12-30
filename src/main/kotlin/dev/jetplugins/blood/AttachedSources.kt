@@ -1,5 +1,6 @@
 package dev.jetplugins.blood
 
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.*
 import com.intellij.openapi.util.Key
@@ -69,8 +70,8 @@ internal fun BloodContext.sources() {
         val files = vf.children.filter { !it.isDirectory && it.extension == "blood" }
         if (files.isNotEmpty())
             choose("$name sources", files.map { it.name }.sorted()) { selected ->
-                com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
-                    .openFile(files.first { it.name == selected }, true)
+                OpenFileDescriptor(project, files.first { it.name == selected })
+                    .navigateInEditor(project, true)
             }
     }
 }

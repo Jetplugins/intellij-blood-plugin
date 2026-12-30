@@ -1,6 +1,7 @@
 package dev.jetplugins.blood
 
 import com.intellij.openapi.application.*
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.vfs.*
 import com.intellij.psi.search.*
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -47,8 +48,7 @@ internal fun BloodContext.dependencies() {
         .expireWith(owner)
         .finishOnUiThread(ModalityState.defaultModalityState()) { edges ->
             choose("Declared dependencies and grants", edges.keys.sorted()) { row ->
-                com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
-                    .openFile(edges.getValue(row), true)
+                OpenFileDescriptor(project, edges.getValue(row)).navigateInEditor(project, true)
             }
         }
         .submit(AppExecutorUtil.getAppExecutorService())

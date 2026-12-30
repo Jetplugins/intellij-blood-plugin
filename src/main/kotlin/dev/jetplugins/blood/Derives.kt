@@ -6,6 +6,7 @@ import com.intellij.codeInsight.navigation.NavigationGutterIconBuilder
 import com.intellij.diff.*
 import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
@@ -47,9 +48,7 @@ internal fun BloodContext.expand(symbol: String) {
                         "Current expansion",
                     ),
                 )
-        } else
-            com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
-                .openFile(vf, true)
+        } else OpenFileDescriptor(project, vf).navigateInEditor(project, true)
     }
 }
 
