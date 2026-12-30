@@ -50,7 +50,7 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
         workingDirectory = project.basePath
     }
 
-    override fun getConfigurationEditor() = RunEditor()
+    override fun getConfigurationEditor() = RunEditor(project)
 
     override fun checkConfiguration() {
         if (!File(workingDirectory.orEmpty()).isDirectory)
@@ -105,8 +105,13 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
                                 .withInitialColumns(100)
                                 .withInitialRows(32)
                         )
-                    val terminal = com.intellij.terminal.TerminalExecutionConsole(project, process)
-                    terminal.attachToProcess(process)
+                    val terminal =
+                        try {
+                            terminalConsole(project, process).apply { attachToProcess(process) }
+                        } catch (failure: Exception) {
+                            process.destroyProcess()
+                            throw failure
+                        }
                     ProcessTerminatedListener.attach(process)
                     return DefaultExecutionResult(terminal, process)
                 }
@@ -186,7 +191,7 @@ class BloodRun(project: Project, factory: ConfigurationFactory, name: String) :
     }
 }
 
-class RunEditor : SettingsEditor<BloodRun>() {
+class RunEditor(project: Project) : SettingsEditor<BloodRun>() {
     private val command =
         JComboBox(
             arrayOf(
@@ -215,13 +220,13 @@ class RunEditor : SettingsEditor<BloodRun>() {
             "For run, use two hyphens before program arguments"
         cwd.textField.accessibleContext.accessibleName = "Working directory"
         cwd.addBrowseFolderListener(
-            null,
+            project,
             com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
                 .createSingleFolderDescriptor(),
         )
     }
 
-    private val env = com.intellij.execution.configuration.EnvironmentVariablesComponent()
+    private val env = environmentEditor(project)
 
     override fun createEditor() = panel {
         row("Command:") { cell(command) }
