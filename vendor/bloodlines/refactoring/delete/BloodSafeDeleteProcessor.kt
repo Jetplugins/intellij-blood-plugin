@@ -4,7 +4,6 @@
 
 package dev.jetplugins.blood.engine.refactoring.delete
 
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
@@ -19,6 +18,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import dev.jetplugins.blood.engine.BloodTypes as T
 import dev.jetplugins.blood.engine.psi.BloodFile
 import dev.jetplugins.blood.engine.psi.BloodNamedElementImpl
+import dev.jetplugins.blood.engine.refactoring.readPlan
 import dev.jetplugins.blood.engine.refactoring.extract.BloodExpressions
 import dev.jetplugins.blood.engine.refactoring.extract.BloodRefactorText
 import dev.jetplugins.blood.engine.refactoring.extract.BloodTextEdit
@@ -113,9 +113,9 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     // ------------------------------------------------------------------
 
     fun analyze(element: PsiElement): BloodSafeDeleteAnalysis {
-        return runReadAction {
+        return readPlan {
             val target = targetFor(element)
-                ?: return@runReadAction BloodSafeDeleteAnalysis(
+                ?: return@readPlan BloodSafeDeleteAnalysis(
                     target = null,
                     supported = false,
                     plan = null,
@@ -127,7 +127,7 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     }
 
     fun analyzeTarget(target: BloodDeleteTarget): BloodSafeDeleteAnalysis {
-        return runReadAction {
+        return readPlan {
             analyzeTargetInternal(target)
         }
     }
@@ -135,7 +135,7 @@ class BloodSafeDeleteProcessor(private val project: Project) {
     fun canDelete(element: PsiElement): Boolean = analyze(element).isSafe
 
     fun delete(element: PsiElement): BloodSafeDeleteOutcome {
-        val target = runReadAction { targetFor(element) }
+        val target = readPlan { targetFor(element) }
             ?: return BloodSafeDeleteOutcome.Refused(
                 BloodSafeDeleteAnalysis(
                     target = null,
