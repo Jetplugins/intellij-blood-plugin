@@ -9,11 +9,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.*
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.ui.dsl.builder.*
-import com.intellij.util.execution.ParametersListUtil
 import com.intellij.util.io.*
 import com.intellij.util.xmlb.XmlSerializerUtil
-import com.redhat.devtools.lsp4ij.*
-import com.redhat.devtools.lsp4ij.server.*
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -24,19 +21,56 @@ const val release = "0.0.23"
 val managed
     get() = File(PathManager.getSystemPath(), "blood/toolchains/$release")
 
-fun detect(): String {
-    val dirs =
-        listOf(managed, File(System.getProperty("user.home"), ".blood/bin")) +
-            System.getenv("PATH")
-                .orEmpty()
-                .split(File.pathSeparator)
-                .filter { it.isNotBlank() }
-                .map(::File)
-    return dirs
+internal val nixOS by lazy {
+    SystemInfo.isLinux &&
+        (File("/etc/NIXOS").exists() ||
+            try {
+                File("/etc/os-release").useLines { lines ->
+                    lines.any {
+                        it.startsWith("ID=") && it.substringAfter('=').trim('"') == "nixos"
+                    }
+                }
+            } catch (_: java.io.IOException) {
+                false
+            })
+}
+
+internal fun findBlood(installs: List<File>, path: String, preferPath: Boolean): String {
+    val dirs = path.split(File.pathSeparator).map(::File).filter { it.isAbsolute }
+    return (if (preferPath) dirs + installs else installs + dirs)
+        .asSequence()
         .map { File(it, executableName) }
         .firstOrNull { it.isFile && it.canExecute() }
         ?.absolutePath
         .orEmpty()
+}
+
+fun detect(): String =
+    findBlood(
+        listOf(managed, File(System.getProperty("user.home"), ".blood/bin")),
+        System.getenv("PATH").orEmpty(),
+        nixOS,
+    )
+
+// Resolution and completion ask repeatedly, including when no toolchain is installed.
+internal class CompilerLookup(private val scan: () -> String) {
+    private var lastScan: Long? = null
+    private var result = ""
+
+    @Synchronized
+    fun lookup(now: Long = System.nanoTime()): String {
+        val last = lastScan
+        if (last == null || now - last >= 5_000_000_000L) {
+            result = scan()
+            lastScan = now
+        }
+        return result
+    }
+
+    @Synchronized
+    fun invalidate() {
+        lastScan = null
+    }
 }
 
 @State(name = "BloodSettings", storages = [Storage(StoragePathMacros.WORKSPACE_FILE)])
@@ -61,41 +95,19 @@ class Settings : PersistentStateComponent<Settings> {
 
     override fun loadState(state: Settings) = XmlSerializerUtil.copyBean(state, this)
 
-    fun binary() = compiler.ifBlank { detect() }
+    @Transient internal val discovery = CompilerLookup(::detect)
 
-    fun command(cwd: String?, args: List<String>) =
-        GeneralCommandLine(listOf(binary()) + args)
+    fun binary() = compiler.ifBlank { discovery.lookup() }
+
+    internal fun serverConfiguration() = if (server) compiler to serverArgs else null
+
+    fun command(cwd: String?, args: List<String>, executable: String = binary()) =
+        GeneralCommandLine(listOf(executable) + args)
             .withWorkDirectory(cwd)
             .withEnvironment("BLOOD_TOOLCHAIN_AUTO", "0")
 }
 
 fun Project.tools() = service<Settings>()
-
-class BloodServer : LanguageServerFactory, LanguageServerEnablementSupport {
-    override fun isEnabled(project: Project) =
-        !project.isDisposed &&
-            project.basePath?.let { File(it).isDirectory } == true &&
-            project.tools().server &&
-            File(project.tools().binary()).isFile &&
-            com.intellij.ide.trustedProjects.TrustedProjects.isProjectTrusted(project)
-
-    override fun setEnabled(enabled: Boolean, project: Project) {
-        project.tools().server = enabled
-    }
-
-    override fun createConnectionProvider(project: Project): StreamConnectionProvider =
-        object : OSProcessStreamConnectionProvider() {
-            init {
-                val s = project.tools()
-                setCommandLine(
-                    s.command(
-                        project.basePath,
-                        listOf("lsp") + ParametersListUtil.parse(s.serverArgs),
-                    )
-                )
-            }
-        }
-}
 
 internal fun toolchainPin(manifest: String): String? {
     val lexer = BloodLexer().apply { start(manifest) }
@@ -219,6 +231,7 @@ object Installer {
 
 class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
     private val s = project.tools()
+    private var installed = false
 
     override fun createPanel() = panel {
         group("Toolchain") {
@@ -247,7 +260,8 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
             }
             row {
                     button("Detect") {
-                        val found = detect()
+                        s.discovery.invalidate()
+                        val found = s.discovery.lookup()
                         if (found.isNotEmpty()) path.text = found
                         else
                             Messages.showInfoMessage(
@@ -312,6 +326,7 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
                                 }
 
                                 override fun onSuccess() {
+                                    installed = true
                                     path.text = binary.absolutePath
                                 }
 
@@ -327,12 +342,18 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
                     }
                 }
                 .rowComment(
-                    "Leave the path empty to use the detected installation. Project version pins are respected."
+                    if (nixOS)
+                        "On NixOS, choose a working Blood executable or wrapper. Automatic detection checks PATH first."
+                    else
+                        "Leave the path empty to use the detected installation. Project version pins are respected."
                 )
         }
         group("Language server") {
             lateinit var enabled: Cell<javax.swing.JCheckBox>
-            row { enabled = checkBox("Use the Blood language server").bindSelected(s::server) }
+            row {
+                enabled = checkBox("Use the Blood language server").bindSelected(s::server)
+                link("Show Log…") { showServerLog(project) }
+            }
             row("Additional arguments:") {
                     textField()
                         .applyToComponent {
@@ -383,11 +404,13 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
     }
 
     override fun apply() {
+        val before = s.serverConfiguration()
         super.apply()
-        val manager = LanguageServerManager.getInstance(project)
-        manager.stop("blood-lsp", LanguageServerManager.StopOptions().setWillDisable(false))
-        if (BloodServer().isEnabled(project))
-            manager.start("blood-lsp", LanguageServerManager.StartOptions().setForceRestart(true))
+        // Applying lint, formatter or debugger options should keep the running workspace.
+        val refresh = installed && s.server
+        installed = false
+        if (!refresh && before == s.serverConfiguration()) return
+        restartServer(project)
     }
 }
 

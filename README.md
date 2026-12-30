@@ -22,6 +22,16 @@ Use [the workflow guide](docs/workflows.md) to explore generated code, replay pr
 
 Use **File → New → Project → Blood** to start an executable, a library or an empty workspace without downloading a compiler. The generator checks for existing files before writing a starter.
 
+## If the language server cannot start
+
+Blood Pro launches the selected executable with `lsp`. The plugin ZIP contains no native Blood compiler. **Install Blood** downloads a separate compiler when requested.
+
+1. In **Settings → Languages & Frameworks → Blood**, check **Blood executable** and **Use the Blood language server**. In a terminal, run `command -v blood` on Unix and test that executable with `--version` from the project root. Use the absolute path in Settings. The IDE can have a different PATH from a login shell.
+2. On NixOS, select a working Nix-packaged executable or a wrapper that forwards all arguments and standard input and output. An upstream Linux binary can have execute permission and still require [a missing dynamic loader](https://wiki.nixos.org/wiki/Nix-ld). Automatic detection on NixOS checks the IDE's PATH before the downloaded installations. An explicit path takes precedence.
+3. After a launch failure or unexpected exit, automatic retries pause for this project. Select **Show Log** above the editor or in Blood settings for the last attempt and recent error output. Check for private details before sharing the log. Applying changed server settings restarts the server. If you repaired the executable in place, select **Retry** in the editor.
+
+To isolate high CPU use, temporarily clear **Use the Blood language server** and apply. Native editing stays available. If CPU usage remains high, note whether the busy process is the IDE or `blood` and capture an IDE CPU profile during the slowdown.
+
 ## Preview a Blood UI
 
 1. Use IntelliJ IDEA 2025.2 or newer with the bundled JetBrains Runtime and JCEF. Open [samples/ui](samples/ui) as a trusted project. Each sample is a standalone view.

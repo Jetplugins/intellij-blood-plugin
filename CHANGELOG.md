@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- Pause automatic retries after a Blood language server launch failure. Use the editor banner to view recent errors, change settings or retry.
+- Cache repeated toolchain searches, including unsuccessful searches. On NixOS, automatic detection checks PATH before downloaded compilers.
+
 ## 2026.1.4 - 2026-12-29
 
 ### Added
