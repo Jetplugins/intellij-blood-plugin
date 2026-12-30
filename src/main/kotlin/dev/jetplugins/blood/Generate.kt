@@ -96,18 +96,30 @@ internal fun BloodContext.generate() {
                 }
             }
             3 -> {
-                val names =
-                    psi.names().filter { it.kind == "fn" && it.body() != null }.map { it.text }
-                choose("Test function", names) { name ->
-                    ask("Arguments to $name")?.let { args ->
-                        ask("Expected Blood expression")
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.let { expected ->
-                                insert(
-                                    raw.length,
-                                    "\ntest \"$name\" {\n    assert $name($args) == $expected\n}\n",
-                                )
-                            }
+                val functions =
+                    psi.names().filter {
+                        it.kind == "fn" &&
+                            it.body() != null &&
+                            it.parent.children.filterIsInstance<NameNode>().size == 1
+                    }
+                choose("Test function", functions.map { it.name }) { name ->
+                    val effects = declaredEffects(functions.single { it.name == name })
+                    val scenarios = mutableListOf(TestScenario.VALUE, TestScenario.REPEAT)
+                    if (
+                        "std.sys.Fs" in effects["needs"].orEmpty() &&
+                            !effects["fails"].isNullOrEmpty()
+                    )
+                        scenarios +=
+                            listOf(TestScenario.MISSING, TestScenario.DISK, TestScenario.RECOVER)
+                    choose("Test scenario", scenarios) { scenario ->
+                        val args = ask("Arguments to $name") ?: return@choose
+                        val expected =
+                            if (scenario == TestScenario.MISSING || scenario == TestScenario.DISK)
+                                ""
+                            else
+                                ask("Expected Blood expression")?.takeIf { it.isNotBlank() }
+                                    ?: return@choose
+                        insert(raw.length, serviceTest(name, args, expected, effects, scenario))
                     }
                 }
             }
