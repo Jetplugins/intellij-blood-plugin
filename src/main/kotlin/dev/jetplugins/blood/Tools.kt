@@ -17,7 +17,7 @@ import java.security.MessageDigest
 
 val executableName
     get() = if (SystemInfo.isWindows) "blood.exe" else "blood"
-const val release = "0.0.23"
+const val release = "0.0.27"
 val managed
     get() = File(PathManager.getSystemPath(), "blood/toolchains/$release")
 
@@ -47,7 +47,11 @@ internal fun findBlood(installs: List<File>, path: String, preferPath: Boolean):
 
 fun detect(): String =
     findBlood(
-        listOf(managed, File(System.getProperty("user.home"), ".blood/bin")),
+        listOf(
+            managed,
+            File(System.getProperty("user.home"), ".blood/bin"),
+            File(managed.parentFile, "0.0.23"),
+        ),
         System.getenv("PATH").orEmpty(),
         nixOS,
     )
@@ -366,7 +370,7 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
             row { checkBox("Run blood lint on saved files").bindSelected(s::lint) }
         }
         group("Debugging") {
-            row { checkBox("Show Blood 0.0.23 values in LLDB").bindSelected(s::summaries) }
+            row { checkBox("Show Blood values in LLDB").bindSelected(s::summaries) }
             row("LLDB DAP executable:") {
                 textFieldWithBrowseButton(project = project)
                     .applyToComponent {

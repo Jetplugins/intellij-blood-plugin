@@ -9,12 +9,12 @@ from pathlib import Path
 os_name = {"Darwin":"macos","Windows":"windows","Linux":"linux"}[platform.system()]
 arch = {"amd64":"x86_64","x86_64":"x86_64","arm64":"arm64","aarch64":"arm64"}[platform.machine().lower()]
 extension = "zip" if os_name == "windows" else "tar.gz"
-name = f"blood-0.0.23-{os_name}-{arch}.{extension}"
+name = f"blood-0.0.27-{os_name}-{arch}.{extension}"
 dest = Path(os.environ["RUNNER_TEMP"]) / "blood"
 dest.mkdir(exist_ok=True)
 archive = dest / name
 checksums = {line.split()[1]: line.split()[0] for line in Path("src/main/resources/checksums.txt").read_text().splitlines()}
-urllib.request.urlretrieve(f"https://github.com/anomalyco/blood/releases/download/v0.0.23/{name}", archive)
+urllib.request.urlretrieve(f"https://github.com/anomalyco/blood/releases/download/v0.0.27/{name}", archive)
 with archive.open("rb") as source:
     if hashlib.file_digest(source, "sha256").hexdigest() != checksums[name]:
         raise ValueError("Blood archive checksum mismatch")

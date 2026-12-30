@@ -7,6 +7,42 @@ import java.nio.file.Files
 import junit.framework.TestCase
 
 class InstallationTest : TestCase() {
+    fun testReleaseArchives() {
+        val entries =
+            requireNotNull(javaClass.getResourceAsStream("/checksums.txt")).bufferedReader().use {
+                it.readLines()
+            }
+        val platforms =
+            listOf(
+                "macos-arm64.tar.gz",
+                "linux-x86_64.tar.gz",
+                "linux-arm64.tar.gz",
+                "windows-x86_64.zip",
+            )
+        assertEquals(
+            platforms.map { "blood-$release-$it" }.toSet(),
+            entries.map { it.substringAfter("  ") }.toSet(),
+        )
+        assertTrue(entries.all { it.substringBefore("  ").matches(Regex("[0-9a-f]{64}")) })
+    }
+
+    fun testOfficialArchive() {
+        val archive = System.getenv("BLOOD_RELEASE_ARCHIVE")?.let { java.io.File(it) } ?: return
+        val root = Files.createTempDirectory("blood-install").toFile()
+        try {
+            val binary =
+                Installer.installInto(EmptyProgressIndicator(), root.resolve(release)) {
+                    archive.copyTo(it)
+                }
+            val process = ProcessBuilder(binary.path, "version").directory(root).start()
+            val version = process.inputStream.bufferedReader().readText()
+            assertEquals(0, process.waitFor())
+            assertTrue(version, version.contains("blood $release"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     fun testInterruptedAndCancelledDownloadsLeaveNoPartialCompiler() {
         val root = Files.createTempDirectory("Blood installation ").toFile()
         val destination = root.resolve(release)
