@@ -18,7 +18,7 @@ Blood Pro combines native code analysis with diagnostics from the official Blood
 </ul>
 
 <p><b>Getting started</b></p>
-<p>This development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.23 or 0.0.26. Package search requires 0.0.26. It requires Red Hat LSP4IJ.
+<p>This development preview targets IntelliJ Platform 2025.2 or newer and Blood 0.0.27. UI previews also support 0.0.23 and 0.0.26. Package search requires 0.0.26 or newer. It requires Red Hat LSP4IJ.
 Native editing works without the compiler. In a trusted project, open <b>Settings &gt; Languages &amp; Frameworks &gt; Blood</b>
 to configure the compiler and language server. Debugging also requires <code>lldb-dap</code>.</p>
  ]]></description>

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Install Blood 0.0.27, build matching UI previews and browse the expanded package catalog. Migration checks help locate grants missing their package source.
 - Visualize local view lifetimes, navigate possible ownership conflicts and see typed effects at calls. Apply quick fixes for missing effects, simple integer constraints and missing enum cases.
 - Generate tests with isolated filesystem and clock providers. Compare property draws, trace reduced cases from test output and turn a supported failure into a regression test.
 - Step through VM task events, play verification witnesses, compare consecutive reports and estimate affected functions and tests.
@@ -17,6 +18,8 @@
 
 ### Fixed
 
+- Parse multiline fallbacks after `??`, omit service parameter defaults from generated layer methods and include sources in HTTP starter grants.
+- Require a fresh WebAssembly instance after a trap. Use Reset to continue.
 - Read ordinary benchmark output as well as saved baselines.
 
 ## 2026.1.5 - 2026-12-30
