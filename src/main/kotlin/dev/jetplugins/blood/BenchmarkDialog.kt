@@ -35,7 +35,17 @@ internal fun BloodContext.benchmarkTable(
         object : DefaultTableModel(columns.map { headers[it] }.toTypedArray(), 0) {
             override fun isCellEditable(row: Int, column: Int) = false
         }
-    rows.forEach { row -> model.addRow(columns.map { row[it] }.toTypedArray()) }
+    rows.forEach { row ->
+        model.addRow(
+            columns
+                .map {
+                    if (it == 3 && (row[it].removeSuffix("%").toDoubleOrNull() ?: 0.0) > 0)
+                        "+" + row[it]
+                    else row[it]
+                }
+                .toTypedArray()
+        )
+    }
     val table = JBTable(model)
     val detail =
         JBTextArea(4, 0).apply {
@@ -47,7 +57,7 @@ internal fun BloodContext.benchmarkTable(
             accessibleContext.accessibleName = "Selected benchmark metrics"
         }
     val sorter = TableRowSorter(model)
-    val right = DefaultTableCellRenderer().apply { horizontalAlignment = SwingConstants.RIGHT }
+    val right = InsightCell(true)
     for (i in 1 until columns.size) {
         table.columnModel.getColumn(i).apply {
             minWidth = JBUI.scale(80)
@@ -64,6 +74,7 @@ internal fun BloodContext.benchmarkTable(
         rowSorter = sorter
         accessibleContext.accessibleName = "Benchmark timings"
         rowHeight = JBUI.scale(30)
+        setDefaultRenderer(Any::class.java, InsightCell())
         columnModel.getColumn(0).preferredWidth = JBUI.scale(350)
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
         selectionModel.addListSelectionListener {
@@ -107,7 +118,7 @@ internal fun BloodContext.benchmarkTable(
 
             override fun createCenterPanel() =
                 JPanel(BorderLayout(0, JBUI.scale(10))).apply {
-                    preferredSize = JBUI.size(710, 235 + minOf(4, rows.size) * 26)
+                    preferredSize = JBUI.size(710, 172 + minOf(8, rows.size) * 30)
                     add(
                         JBLabel(info).apply {
                             toolTipText = info
