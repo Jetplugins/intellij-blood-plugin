@@ -11,6 +11,7 @@ internal fun BloodContext.wasm() {
             "Web module",
             "Run WASI with Wasmtime",
             "Inspect with wasm-objdump",
+            "Run in embedded browser",
         )
     choose("WebAssembly", targets) { op ->
         val i = targets.indexOf(op)
@@ -19,6 +20,10 @@ internal fun BloodContext.wasm() {
                 ask("Local module path", "app.wasm")?.let { root.resolve(it).canonicalFile }
                     ?: return@choose
             require(file.isFile && file.extension == "wasm") { "Select a local .wasm file." }
+            if (i == 4) {
+                browseModule(file)
+                return@choose
+            }
             val tool = if (i == 2) "wasmtime" else "wasm-objdump"
             val binary =
                 com.intellij.execution.configurations.PathEnvironmentVariableUtil.findInPath(tool)

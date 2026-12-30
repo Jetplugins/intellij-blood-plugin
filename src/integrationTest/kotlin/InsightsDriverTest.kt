@@ -23,6 +23,13 @@ class InsightsDriverTest {
     fun inspectOwnership() {
         val root = Files.createTempDirectory("blood-ui").resolve("hello")
         Path.of("samples/hello").toFile().copyRecursively(root.toFile())
+        Files.write(
+            root.resolve("app.wasm"),
+            java.util.HexFormat.of()
+                .parseHex(
+                    "0061736d0100000001070160027f7f017f030201000503010001071002036164640000066d656d6f727902000a09010700200020016a0b"
+                ),
+        )
         val main = root.resolve("main.blood")
         Files.writeString(
             main,
@@ -138,6 +145,18 @@ pub fn main() {
                                 .getCaretModel()
                                 .getOffset()
                         } == editor.text.indexOf("constellation", editor.text.indexOf("move "))
+                    }
+                    driver.invokeAction("Blood.Browser", now = false, component = editor.component)
+                    ui.dialog(title = "WebAssembly · app.wasm") {
+                        button("Close").shouldBe(present)
+                        Thread.sleep(3200)
+                        captureDialog("module", "WebAssembly · app.wasm")
+                        val d = driver.cast(component, Window::class)
+                        driver.withContext(OnDispatcher.EDT) { d.setBounds(150, 120, 510, 450) }
+                        Thread.sleep(650)
+                        captureDialog("module-small", "WebAssembly · app.wasm")
+                        val close = driver.cast(button("Close").component, ServerCloseButton::class)
+                        driver.withContext(OnDispatcher.EDT) { close.doClick(0) }
                     }
                 }
                 openFile("witness.txt", singleProject(), waitForCodeAnalysis = false)
