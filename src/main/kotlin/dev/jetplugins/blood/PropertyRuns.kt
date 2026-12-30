@@ -11,6 +11,7 @@ internal data class Repro(
     val seed: String,
     val probes: String,
     val cwd: String,
+    val steps: List<String> = emptyList(),
 ) {
     override fun toString() = "$test    ·    seed $seed    ·    $probes shrink probes"
 }
@@ -31,6 +32,17 @@ internal fun repros(report: JsonObject, cwd: String) =
             o.field("seed"),
             o.field("probes"),
             cwd,
+            o.get("shrinks")
+                ?.takeIf { it.isJsonArray }
+                ?.asJsonArray
+                ?.mapNotNull {
+                    when {
+                        it.isJsonPrimitive -> it.asString
+                        it.isJsonObject -> it.asJsonObject.field("token")
+                        else -> null
+                    }?.takeIf { token -> token.startsWith("bt1_") }
+                }
+                .orEmpty(),
         )
     }
 
@@ -70,6 +82,8 @@ internal fun BloodContext.propertyRuns() {
             "Fuzz for seconds",
             "Replay saved token",
             "Copy replay command",
+            "Compare original and reduced",
+            "Create regression in active file",
         )
     choose("Property Tests", actions) { op ->
         val i = actions.indexOf(op)
@@ -84,11 +98,24 @@ internal fun BloodContext.propertyRuns() {
         }
         when (i) {
             in 0..3,
-            8 ->
+            in 8..10 ->
                 choose("Recorded Failures", project.getUserData(recorded).orEmpty()) { r ->
                     val token = if (i == 1) r.original else r.reduced
                     require(token.startsWith("bt1_") && token.none { it.isISOControl() })
-                    if (i == 8) {
+                    if (i == 9) compareDraws(r)
+                    else if (i == 10) {
+                        require(root.canonicalFile == File(r.cwd).canonicalFile) {
+                            "Open the package containing this property."
+                        }
+                        val test =
+                            requireNotNull(
+                                sourceFile().children.singleOrNull { it.bloodTestName() == r.test }
+                            ) {
+                                "Open the source file containing " + r.test
+                            }
+                        val (at, body) = regression(text, test.textRange.startOffset, r)
+                        edit("Create regression test", at until at, body)
+                    } else if (i == 8) {
                         require(token.matches(Regex("""bt1_[a-zA-Z0-9_. -]+"""))) {
                             "Use Replay directly for names containing shell punctuation."
                         }

@@ -56,7 +56,8 @@ object TestReport {
                             obs.field("probes") +
                             " shrink probes\nOriginal " +
                             obs.field("original") +
-                            "\nReduced " +
+                            "\n" +
+                            DEBUG_CASE +
                             obs.field("reduced") +
                             "\n" +
                             obs.field("rerun") +
@@ -138,6 +139,10 @@ internal fun testFilters(names: List<String>): List<String> {
 
 class TestConsole(private val config: BloodRun, executor: Executor) :
     SMTRunnerConsoleProperties(config, "Blood", executor) {
+    init {
+        addStackTraceFilter(replayFilter(config.project))
+    }
+
     override fun getTestLocator(): SMTestLocator = BloodTestLocator
 
     override fun createRerunFailedTestsAction(
