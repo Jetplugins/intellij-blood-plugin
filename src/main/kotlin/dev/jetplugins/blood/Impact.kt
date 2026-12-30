@@ -18,6 +18,10 @@ internal fun checkSummary(data: JsonObject) = buildString {
 }
 
 internal fun BloodContext.impact() {
+    estimateImpact { compilerImpact() }
+}
+
+private fun BloodContext.compilerImpact() {
     json("check", failed = true) { d ->
         val errors = d.get("diagnostics")?.asJsonArray?.joinToString("\n") { it.asString }.orEmpty()
         if (
