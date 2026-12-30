@@ -71,6 +71,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
     }
 
     private var target: UiTarget? = null
+    private var buildStamp = -1L
     private var lastResources: Map<String, ByteArray>? = null
     private var browser: JBCefBrowser? = null
     private var host: PreviewHost? = null
@@ -104,6 +105,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                     start(t.offset, true)
                 }
         }
+        extras["Pick a control…"] = { inspect(true) }
         extras["Inspect layout and accessibility…"] = { inspect() }
         extras["Pause animation"] = { setPaused(true) }
         extras["Resume animation"] = { setPaused(false) }
@@ -364,6 +366,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                         }
                     host?.close()
                     host = next
+                    buildStamp = stamp
                     lastResources = result.getOrThrow()
                     web.loadURL(next.url)
                     camera.isEnabled = true
@@ -449,22 +452,26 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
         status.text = if (paused) "Preview clock paused" else "Preview clock resumed"
     }
 
-    private fun inspect() {
+    private fun inspect(pick: Boolean = false) {
         val web = browser ?: error("Start the preview first.")
-        val expression =
-            """JSON.stringify(Array.from(document.querySelectorAll('#access [data-id],#access-overlay [data-id]')).slice(0,500).map(e=>{
-           const r=e.getBoundingClientRect();
-           return {id:e.dataset.id, role:e.getAttribute('role')||e.localName, label:e.getAttribute('aria-label')||e.textContent||'',bounds:[r.x,r.y,r.width,r.height].map(Math.round).join(' '),tab:e.tabIndex,disabled:e.disabled||e.getAttribute('aria-disabled')==='true'};
-       }))"""
+        val version = generation
+        if (pick) status.text = "Click a control · Esc to cancel"
+        val expression = controlQuery(pick)
         val payload =
             com.google.gson
                 .Gson()
-                .toJson(mapOf("expression" to expression, "returnByValue" to true))
+                .toJson(
+                    mapOf(
+                        "expression" to expression,
+                        "returnByValue" to true,
+                        "awaitPromise" to true,
+                    )
+                )
         web.cefBrowser.devToolsClient
             .executeDevToolsMethod("Runtime.evaluate", payload)
             .whenComplete { result, ex ->
                 ApplicationManager.getApplication().invokeLater {
-                    if (closed || web !== browser) return@invokeLater
+                    if (closed || web !== browser || version != generation) return@invokeLater
                     ctx.safe {
                         if (ex != null) error(ex.message.orEmpty())
                         val raw =
@@ -472,10 +479,18 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                                 .asJsonObject
                                 .getAsJsonObject("result")
                                 .field("value")
+                        if (raw == "null") {
+                            status.text = "Selection canceled"
+                            return@safe
+                        }
                         val list =
                             com.google.gson.JsonParser.parseString(raw).asJsonArray.map {
                                 it.asJsonObject
                             }
+                        if (list.isEmpty()) {
+                            status.text = "No accessible control found"
+                            return@safe
+                        }
                         val rows = list.associateBy { n ->
                             n.field("label").ifBlank { "Missing label" } +
                                 "   ·   " +
@@ -485,7 +500,7 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                                 "    #" +
                                 n.field("id")
                         }
-                        ctx.choose("Controls · x, y, width, height", rows.keys.toList()) { label ->
+                        fun select(label: String) {
                             val node = rows.getValue(label)
                             val id = node.field("id")
                             require(id.matches(Regex("[a-fA-F0-9]+")))
@@ -495,13 +510,9 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                                 0,
                             )
                             val name = node.field("label")
-                            val quoted = "\"$name\""
-                            val at = document.text.indexOf(quoted)
-                            if (
-                                name.isNotBlank() &&
-                                    at >= 0 &&
-                                    document.text.lastIndexOf(quoted) == at
-                            ) {
+                            val range = labelRange(document.text, name)
+                            if (range != null) {
+                                val at = range.first
                                 val ed =
                                     FileEditorManager.getInstance(project)
                                         .getAllEditors(source)
@@ -521,7 +532,38 @@ class UiPane(private val project: Project, private val source: VirtualFile) :
                                     node.field("disabled") +
                                     " · " +
                                     label
+                            val stamp = document.modificationStamp
+                            val value =
+                                ctx.controlProperties(
+                                    node,
+                                    range != null && stamp == buildStamp && document.isWritable,
+                                )
+                            if (value != null && range != null) {
+                                require(document.modificationStamp == stamp) {
+                                    "The source has changed. Pick the control again."
+                                }
+                                com.intellij.openapi.command.WriteCommandAction
+                                    .runWriteCommandAction(
+                                        project,
+                                        "Update Preview Label",
+                                        null,
+                                        Runnable {
+                                            document.replaceString(
+                                                range.first,
+                                                range.last + 1,
+                                                value,
+                                            )
+                                        },
+                                    )
+                            }
                         }
+                        if (pick) select(rows.keys.first())
+                        else
+                            ctx.choose(
+                                "Controls · x, y, width, height",
+                                rows.keys.toList(),
+                                ::select,
+                            )
                     }
                 }
             }

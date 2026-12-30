@@ -162,11 +162,46 @@ class PreviewDriverTest {
                     @Suppress("OPT_IN_USAGE")
                     keyboard {
                         key(java.awt.event.KeyEvent.VK_HOME)
-                        repeat(5) { key(java.awt.event.KeyEvent.VK_DOWN) }
+                        repeat(6) { key(java.awt.event.KeyEvent.VK_DOWN) }
                         key(java.awt.event.KeyEvent.VK_ENTER)
                     }
                     waitFor("A visual baseline is saved", 15.seconds) {
                         x("//div[@accessiblename='Reference saved']").present()
+                    }
+                    press(x("//div[@accessiblename='Preview tools']").component)
+                    Thread.sleep(600)
+                    @Suppress("OPT_IN_USAGE")
+                    keyboard {
+                        key(java.awt.event.KeyEvent.VK_HOME)
+                        key(java.awt.event.KeyEvent.VK_DOWN)
+                        key(java.awt.event.KeyEvent.VK_ENTER)
+                    }
+                    waitFor("Ready to pick", 10.seconds) {
+                        x("//div[starts-with(@accessiblename,'Click a control')]").present()
+                    }
+                    Thread.sleep(500)
+                    robot.mouseMove(origin.x + 105, origin.y + 254)
+                    robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+                    robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+                    ui.dialog(title = "Preview Control") {
+                        button("Update Source").shouldBe(present)
+                        Thread.sleep(500)
+                        captureDialog("preview-control", "Preview Control")
+                        val field =
+                            driver.cast(
+                                x("//div[@class='JBTextField']").component,
+                                PreviewText::class,
+                            )
+                        driver.withContext(
+                            OnDispatcher.EDT,
+                            semantics = com.intellij.driver.model.LockSemantics.WRITE_ACTION,
+                        ) {
+                            field.setText("Documentation reviewed")
+                        }
+                        press(button("Update Source").component)
+                    }
+                    waitFor("Edited label is in the editor", 10.seconds) {
+                        editor.text.contains("Documentation reviewed")
                     }
                     // A bad fixture must leave the interactive canvas available.
                     val catalog = root.resolve("blood-pro-ui.toml")
@@ -265,3 +300,8 @@ interface PreviewThemes {
 }
 
 @Remote("com.intellij.ide.ui.laf.UIThemeLookAndFeelInfo") interface PreviewTheme
+
+@Remote("javax.swing.text.JTextComponent")
+interface PreviewText {
+    fun setText(value: String)
+}
