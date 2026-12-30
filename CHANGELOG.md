@@ -4,9 +4,20 @@
 
 ### Added
 
+- Visualize local view lifetimes, navigate possible ownership conflicts and see typed effects at calls. Apply quick fixes for missing effects, simple integer constraints and missing enum cases.
+- Generate tests with isolated filesystem and clock providers. Compare property draws, trace reduced cases from test output and turn a supported failure into a regression test.
+- Step through VM task events, play verification witnesses, compare consecutive reports and estimate affected functions and tests.
+- Pick a rendered control to inspect its properties and edit an unambiguous source label. Run local WebAssembly exports in the embedded browser.
+- Follow SIMD operations and bounds symbols to source, see benchmark changes beside declarations and run six editable playground examples.
+
 ### Changed
 
+- Refresh derived member completion and navigation on open and save in trusted packages. Reuse resolved effect summaries and function ownership during highlighting.
+- Keep benchmark timing columns visible in compact windows and show additional counters for the selected row.
+
 ### Fixed
+
+- Read ordinary benchmark output as well as saved baselines.
 
 ## 2026.1.5 - 2026-12-30
 
