@@ -38,7 +38,7 @@ internal object CallExtraction {
         val result = MemberTypes.result(fn)
         require(result != null || "->" !in header) { "Unsupported return type" }
         val params = linkedMapOf<String, String>()
-        val visible = ScopeResolver.visible(id)
+        val visible = VisibleNames(id)
         require(
             match.groupValues[2].isBlank() ||
                 match.groupValues[2].split(',').all { it.trim().matches(Regex("""\w+""")) }

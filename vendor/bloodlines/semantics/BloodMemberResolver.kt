@@ -26,10 +26,10 @@ internal class BloodParamSig(
 class BloodSemanticSession private constructor(
     val file: BloodFile,
     val model: BloodFileModel,
-    val snapshot: BloodProjectIndex.Snapshot?,
+    val snapshot: BloodProjectIndex?,
     private val root: BloodSemanticSession?,
 ) {
-    constructor(file: BloodFile, snapshot: BloodProjectIndex.Snapshot?) :
+    constructor(file: BloodFile, snapshot: BloodProjectIndex?) :
         this(file, BloodFileModel.get(file), snapshot, null)
 
     private val related = HashMap<BloodFile, BloodSemanticSession>()

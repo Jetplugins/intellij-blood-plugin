@@ -41,24 +41,8 @@ class BloodSemanticFileModel private constructor(
         }
 
         private fun build(file: BloodFile): BloodSemanticFileModel {
-            val impls = ArrayList<BloodImplRecord>()
-            collectImpls(file, file, impls)
+            val impls = file.children.filter { it.node.elementType === T.IMPL_DECL }.mapNotNull { parseImpl(it, file) }
             return BloodSemanticFileModel(file, impls)
-        }
-
-        private fun collectImpls(
-            element: PsiElement,
-            file: BloodFile,
-            out: MutableList<BloodImplRecord>,
-        ) {
-            if (element.node?.elementType === T.IMPL_DECL) {
-                parseImpl(element, file)?.let { out.add(it) }
-            }
-            var child = element.firstChild
-            while (child != null) {
-                collectImpls(child, file, out)
-                child = child.nextSibling
-            }
         }
     }
 }
@@ -138,10 +122,10 @@ internal fun parseImpl(impl: PsiElement, file: BloodFile): BloodImplRecord? {
 internal fun implRecordsFor(
     targetDecl: BloodNamedElementImpl,
     refFile: BloodFile,
-    snapshot: BloodProjectIndex.Snapshot?,
+    snapshot: BloodProjectIndex?,
 ): List<BloodImplRecord> {
     val name = targetDecl.semanticName ?: return emptyList()
-    val result = ArrayList<BloodImplRecord>(snapshot?.implsByTargetName?.get(name).orEmpty())
+    val result = ArrayList<BloodImplRecord>(snapshot?.implementations(name).orEmpty())
     // Always merge the local file models, so that impls resolve in files the
     // project index does not cover.
     for (file in setOfNotNull(refFile, targetDecl.containingFile as? BloodFile)) {

@@ -4,12 +4,17 @@
 
 package dev.jetplugins.blood.engine.semantics
 
+import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
 import dev.jetplugins.blood.engine.psi.BloodFile
 import dev.jetplugins.blood.engine.psi.BloodReferenceExprImpl
 import dev.jetplugins.blood.engine.resolve.BloodProjectIndex
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Public facade for Blood's native semantic model.
@@ -20,29 +25,28 @@ import java.util.concurrent.ConcurrentLinkedQueue
  */
 object BloodSemantics {
 
-    /**
-     * Runs [action] with a session for [file]. Sessions are reused, one thread at a
-     * time, for as long as the project snapshot and the file stay unchanged.
-     */
-    fun <R> withSession(file: BloodFile, action: (BloodSemanticSession) -> R): R {
-        val snapshot = BloodProjectIndex.getInstance(file.project).snapshot()
-            ?: return action(BloodSemanticSession(file, null))
-        return snapshot.semanticsOf(file).withSession(action)
-    }
+    // Scope the cache to the referencing file so temporary completion copies and
+    // their inferred types can be collected independently of the project.
+    private fun semantics(file: BloodFile): BloodFileSemantics =
+        CachedValuesManager.getCachedValue(file) {
+            CachedValueProvider.Result.create(
+                BloodFileSemantics(file, BloodProjectIndex.forProject(file.project)),
+                file,
+                PsiModificationTracker.MODIFICATION_COUNT,
+                ProjectRootModificationTracker.getInstance(file.project),
+                DumbService.getInstance(file.project).modificationTracker,
+            )
+        }
 
-    /**
-     * The target of [element], resolved at most once per project snapshot. The
-     * platform's `ResolveCache` is not used because it only follows PSI changes, while
-     * targets also change when files join or leave the workspace inventory.
-     */
+    fun <R> withSession(file: BloodFile, action: (BloodSemanticSession) -> R): R =
+        semantics(file).withSession(action)
+
     internal fun cachedTarget(
         file: BloodFile,
         element: PsiElement,
         resolve: (BloodSemanticSession) -> PsiElement?,
     ): PsiElement? {
-        val snapshot = BloodProjectIndex.getInstance(file.project).snapshot()
-            ?: return resolve(BloodSemanticSession(file, null))
-        val semantics = snapshot.semanticsOf(file)
+        val semantics = semantics(file)
         semantics.targets[element]?.let { return it.element }
         val target = semantics.withSession(resolve)
         semantics.targets[element] = BloodFileSemantics.Target(target)
@@ -88,21 +92,18 @@ object BloodSemantics {
 }
 
 /** Results derived from one state of [file] and one project snapshot. */
-internal class BloodFileSemantics(private val file: BloodFile, private val snapshot: BloodProjectIndex.Snapshot) {
+internal class BloodFileSemantics(private val file: BloodFile, private val snapshot: BloodProjectIndex?) {
     class Target(val element: PsiElement?)
 
-    private val fileStamp = file.modificationStamp
-    private val idleSessions = ConcurrentLinkedQueue<BloodSemanticSession>()
+    // Keep at most one idle inference graph, even after concurrent highlighting passes.
+    private val idleSession = AtomicReference<BloodSemanticSession>()
     val targets = ConcurrentHashMap<PsiElement, Target>()
 
-    /** False after an edit the project index does not track (a file outside the workspace). */
-    val isCurrent: Boolean get() = file.modificationStamp == fileStamp
-
     fun <R> withSession(action: (BloodSemanticSession) -> R): R {
-        val session = idleSessions.poll() ?: BloodSemanticSession(file, snapshot)
+        val session = idleSession.getAndSet(null) ?: BloodSemanticSession(file, snapshot)
         val result = action(session)
         // A session interrupted by an exception is dropped.
-        idleSessions.add(session)
+        idleSession.compareAndSet(null, session)
         return result
     }
 }

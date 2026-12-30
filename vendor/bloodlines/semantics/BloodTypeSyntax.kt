@@ -13,7 +13,7 @@ import dev.jetplugins.blood.engine.resolve.BloodProjectIndex
 /** A lookup context for parsing types written in [file]. */
 class BloodTypeContext(
     val file: BloodFile,
-    val snapshot: BloodProjectIndex.Snapshot?,
+    val snapshot: BloodProjectIndex?,
 ) {
     val model: BloodFileModel get() = BloodFileModel.get(file)
 }

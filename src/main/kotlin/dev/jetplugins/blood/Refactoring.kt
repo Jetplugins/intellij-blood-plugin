@@ -3,12 +3,16 @@ package dev.jetplugins.blood
 import com.intellij.lang.refactoring.*
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.*
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.*
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
 import com.intellij.refactoring.RefactoringActionHandler
 import com.intellij.refactoring.changeSignature.ChangeSignatureHandler
+import dev.jetplugins.blood.engine.refactoring.extract.BloodRefactorText
 import dev.jetplugins.blood.generated.BloodTypes as T
 
 class BloodNames : NamesValidator {
@@ -269,7 +273,7 @@ object Transform {
             for (use in file.names().filter { range.contains(it.textRange) }) {
                 val decl = use.target()
                 val marker = (if (decl?.kind == "let") decl.parent else decl)?.nextCode()
-                val type = decl?.let { MemberTypes.binding(it, ScopeResolver.visible(use)) }
+                val type = decl?.let { MemberTypes.binding(it, VisibleNames(use)) }
                 require(
                     decl?.kind in listOf("let", "parameter") &&
                         marker?.text in setOf(":", "=") &&
@@ -440,18 +444,53 @@ class Inline : InlineActionHandler() {
         }
 }
 
+private val bindingWord = Regex("""\w+""")
+
+/**
+ * Keep the conservative whole-word check, including references inside comments and strings. Only
+ * retain offsets of candidate bindings, never the source or every word in it.
+ */
+private fun PsiFile.uniqueBindings(): Map<String, Int> =
+    CachedValuesManager.getCachedValue(this) {
+        val candidates = HashMap<String, Int>()
+        for ((name, declarations) in declarationsByName()) {
+            ProgressManager.checkCanceled()
+            val binding = declarations.singleOrNull() ?: continue
+            if (binding.kind == "let" && bindingWord.matches(name))
+                candidates[name] = binding.textOffset
+        }
+        val matcher = bindingWord.toPattern().matcher(viewProvider.contents)
+        while (candidates.isNotEmpty() && matcher.find()) {
+            ProgressManager.checkCanceled()
+            val name = matcher.group()
+            val offset = candidates[name] ?: continue
+            if (offset != matcher.start()) candidates.remove(name)
+        }
+        CachedValueProvider.Result.create(candidates, this)
+    }
+
 fun deletableRange(decl: NameNode): TextRange? {
     if (decl.kind != "let") return Structure.canDelete(decl)
-    val text = decl.containingFile.text
-    val start = text.lastIndexOf('\n', decl.textOffset - 1) + 1
-    val line = text.substring(start).substringBefore('\n')
+    val file = decl.containingFile
+    val text = file.viewProvider.contents
+    val offset = decl.textOffset
+    val start = BloodRefactorText.lineStart(text, offset)
+    val end = BloodRefactorText.lineEnd(text, offset)
+    val line = text.substring(start, end)
+    val name = decl.name
     if (
-        line.substringBefore('=').trim() != "let " + decl.name ||
+        line.substringBefore('=').trim() != "let " + name ||
             !literal.matches(line.substringAfter('=', "").trim().removeSuffix(";"))
     )
         return null
-    if (Regex("\\b" + Regex.escape(decl.name) + "\\b").findAll(text).count() != 1) return null
-    return TextRange(start, (start + line.length + 1).coerceAtMost(text.length))
+    if (bindingWord.matches(name)) {
+        if (file.uniqueBindings()[name] != offset) return null
+    } else {
+        // Raw identifiers such as r#if span more than one word.
+        val occurrences = Regex("\\b" + Regex.escape(name) + "\\b").findAll(text)
+        if (occurrences.singleOrNull() == null) return null
+    }
+    return TextRange(start, (end + 1).coerceAtMost(text.length))
 }
 
 class Rename : com.intellij.refactoring.rename.RenamePsiElementProcessor() {

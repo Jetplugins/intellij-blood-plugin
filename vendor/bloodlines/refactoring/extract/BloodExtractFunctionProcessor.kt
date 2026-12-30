@@ -529,11 +529,11 @@ private class FunctionExtraction(private val project: Project, private val file:
 
     private fun chooseName(offset: Int, requestedName: String?, owners: List<String>): String {
         val namespace = expressions.model.namespaceAt(offset)
-        val snapshot = BloodProjectIndex.getInstance(project).snapshot()
+        val snapshot = BloodProjectIndex.forProject(project)
         fun isUsed(candidate: String): Boolean {
             val semantic = T.semanticName(candidate)
             if (owners.isEmpty() && expressions.model.resolveLocal(semantic, offset) != null) return true
-            val declarations = expressions.model.topLevel + snapshot?.byName?.get(semantic).orEmpty()
+            val declarations = expressions.model.topLevel + snapshot?.named(semantic).orEmpty()
             return declarations.any { it.name == semantic && it.namespace == namespace && it.ownerSegments == owners }
         }
         if (requestedName != null) {

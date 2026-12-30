@@ -14,17 +14,19 @@ import com.intellij.codeInsight.completion.util.ParenthesesInsertHandler
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SyntaxTraverser
+import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.elementType
+import dev.jetplugins.blood.NamespaceIndex
 import dev.jetplugins.blood.engine.BloodTypes as T
 import dev.jetplugins.blood.engine.psi.BloodFile
 import dev.jetplugins.blood.engine.psi.BloodNamedElementImpl
 import dev.jetplugins.blood.engine.psi.BloodReferenceExprImpl
 import dev.jetplugins.blood.engine.resolve.BloodProjectIndex
-import dev.jetplugins.blood.engine.resolve.BloodTopLevelDecl
 import dev.jetplugins.blood.engine.semantics.BloodPsiNav
 import dev.jetplugins.blood.engine.semantics.BloodReceiver
 import dev.jetplugins.blood.engine.semantics.BloodSemanticSession
@@ -33,8 +35,7 @@ import dev.jetplugins.blood.engine.semantics.BloodType
 /**
  * Code completion backed by the plugin's own semantic model.
  *
- * Everything is computed from the cached file and project models, so it also
- * works in dumb mode, with the declarations of the index's fallback snapshot.
+ * Local declarations are also available while the project is indexing.
  */
 class BloodCompletionContributor : CompletionContributor(), DumbAware {
 
@@ -52,10 +53,11 @@ private class BloodCompletion(
 ) {
     private val file = leaf.containingFile as BloodFile
     private val originalFile: PsiFile = parameters.originalFile.viewProvider.getPsi(dev.jetplugins.blood.engine.BloodLanguage) ?: parameters.originalFile
-    private val session: BloodSemanticSession = BloodSemanticSession(file, BloodProjectIndex.getInstance(file.project).snapshot())
+    private val session: BloodSemanticSession = BloodSemanticSession(file, BloodProjectIndex.forProject(file.project))
     private val offset = leaf.textRange.startOffset
     private val namespace = session.model.namespaceAt(offset)
     private val position = BloodCompletionPosition.of(leaf)
+    private val autoPopup = parameters.isAutoPopup
     private val added = HashSet<String>()
 
     fun run() {
@@ -67,11 +69,11 @@ private class BloodCompletion(
             is BloodCompletionPosition.FieldLabel -> addFieldLabels(position)
             BloodCompletionPosition.ShortHole -> {
                 addLocals { it.kind !== T.TYPE_PARAM }
-                addNamespaceDeclarations { it.kind === T.CONST_DECL }
+                addNamespaceDeclarations { it === T.CONST_DECL }
             }
             is BloodCompletionPosition.Type -> {
                 addLocals { it.kind === T.TYPE_PARAM }
-                addNamespaceDeclarations(::isType)
+                addNamespaceDeclarations { it in T.TYPE_LIKE_KINDS }
                 addNamespaceSegments("")
                 addBuiltins(BloodVocabulary.BUILTIN_TYPES)
                 addKeywords(position.words)
@@ -105,20 +107,54 @@ private class BloodCompletion(
         }
     }
 
-    private fun addNamespaceDeclarations(filter: (BloodTopLevelDecl) -> Boolean) {
-        forEachDeclaration { declaration ->
-            if (declaration.namespace == namespace && declaration.ownerSegments.isEmpty() && filter(declaration)) {
-                add(declaration.element, NAMESPACE_PRIORITY)
+    private fun addNamespaceDeclarations(
+        path: String = namespace,
+        qualified: Boolean = false,
+        filter: (IElementType) -> Boolean,
+    ) {
+        val matcher = result.prefixMatcher
+        for (decl in session.model.topLevel) {
+            if (decl.namespace != path || decl.ownerSegments.isNotEmpty() || !filter(decl.kind)) continue
+            val id = decl.element.nameIdentifier ?: continue
+            if (id !== leaf && matcher.prefixMatches(id.text)) add(decl.element, NAMESPACE_PRIORITY)
+        }
+        if (session.snapshot == null) return
+        val project = file.project
+        val suggestions = ArrayList<LookupElement>()
+        sources@ for ((source, entries) in NamespaceIndex.entries(project, path)) {
+            if (source == originalFile.virtualFile || source == file.virtualFile) continue
+            for (entry in entries) {
+                ProgressManager.checkCanceled()
+                if ((qualified && entry.isPrivate) || !filter(entry.kind) || entry.name in added) continue
+                if (!matcher.prefixMatches(entry.name)) continue
+                // The automatic popup displays 500 items on platform 252. Once the user
+                // starts typing, match against the whole namespace again.
+                if (autoPopup && matcher.prefix.isEmpty() && suggestions.size >= POPUP_SIZE) {
+                    result.restartCompletionOnAnyPrefixChange()
+                    break@sources
+                }
+                var builder = LookupElementBuilder.create(NamespaceIndex.Item(source, entry), entry.name)
+                    .withIcon(BloodDeclarationPresentation.icon(entry.kind))
+                if (entry.type.isNotEmpty()) builder = builder.withTypeText(entry.type)
+                if (entry.kind === T.FN_DECL) {
+                    val insert = if (entry.hasArguments) ParenthesesInsertHandler.WITH_PARAMETERS else ParenthesesInsertHandler.NO_PARAMETERS
+                    builder = builder.withTailText(entry.parameters).withInsertHandler(insert)
+                }
+                added.add(entry.name)
+                suggestions.add(PrioritizedLookupElement.withPriority(builder, NAMESPACE_PRIORITY))
             }
         }
+        result.addAllElements(suggestions)
     }
 
     /** Next segments of the namespaces that start with [prefix] (`""` for the first segments). */
     private fun addNamespaceSegments(prefix: String) {
-        forEachDeclaration { declaration ->
+        val indexed = session.snapshot?.let { NamespaceIndex.namespaces(file.project).asSequence() }.orEmpty()
+        val namespaces = session.model.topLevel.asSequence().map { it.namespace } + indexed
+        for (name in namespaces) {
             val rest = when {
-                prefix.isEmpty() -> declaration.namespace
-                declaration.namespace.startsWith("$prefix.") -> declaration.namespace.substring(prefix.length + 1)
+                prefix.isEmpty() -> name
+                name.startsWith("$prefix.") -> name.substring(prefix.length + 1)
                 else -> ""
             }
             val segment = rest.substringBefore('.')
@@ -127,18 +163,6 @@ private class BloodCompletion(
             }
         }
     }
-
-    /** Declarations of the edited copy first, then those of all other files. */
-    private inline fun forEachDeclaration(action: (BloodTopLevelDecl) -> Unit) {
-        for (declaration in session.model.topLevel) {
-            if (!declaration.element.textRange.contains(offset) || declaration.element.nameIdentifier !== leaf) action(declaration)
-        }
-        for (declaration in session.snapshot?.declarations.orEmpty()) {
-            if (declaration.file !== originalFile && declaration.file !== file) action(declaration)
-        }
-    }
-
-    private fun isType(declaration: BloodTopLevelDecl): Boolean = declaration.kind in T.TYPE_LIKE_KINDS
 
     // ------------------------------------------------------------------
     // Members
@@ -167,13 +191,7 @@ private class BloodCompletion(
         }
         val path = qualifierPath(position.dot) ?: return
         addNamespaceSegments(path)
-        forEachDeclaration { declaration ->
-            if (declaration.namespace == path && declaration.ownerSegments.isEmpty() &&
-                (declaration.isPublic || declaration.file === file) && (!position.typesOnly || isType(declaration))
-            ) {
-                add(declaration.element, NAMESPACE_PRIORITY)
-            }
-        }
+        addNamespaceDeclarations(path, qualified = true) { !position.typesOnly || it in T.TYPE_LIKE_KINDS }
     }
 
     private fun receiverBefore(dot: PsiElement, inFile: BloodFile, inSession: BloodSemanticSession): BloodReceiver? {
@@ -301,6 +319,7 @@ private class BloodCompletion(
     }
 
     private companion object {
+        const val POPUP_SIZE = 500
         const val MEMBER_PRIORITY = 100.0
         const val LOCAL_PRIORITY = 90.0
         const val NAMESPACE_PRIORITY = 50.0

@@ -44,9 +44,7 @@ class ParameterHints : ParameterInfoHandler<PsiElement, List<String>> {
         val path = qualifier(callee)
         val implicit =
             path.isNotBlank() &&
-                ScopeResolver.visible(callee).any {
-                    it.name == path.substringBefore(".") && it.isLocal
-                }
+                VisibleNames(callee).local(path.substringBefore(".")).any { it.isLocal }
         return if (implicit) parts.drop(1) else parts
     }
 

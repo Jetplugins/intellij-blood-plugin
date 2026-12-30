@@ -5,15 +5,17 @@ import com.intellij.lang.ASTNode
 import com.intellij.lang.cacheBuilder.DefaultWordsScanner
 import com.intellij.lang.findUsages.FindUsagesProvider
 import com.intellij.navigation.*
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.*
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.*
-import com.intellij.psi.search.*
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.*
 import dev.jetplugins.blood.generated.BloodTypes as T
 
 val typeKinds = setOf("struct", "enum", "trait", "type", "service", "layer")
+private val localKinds =
+    setOf("let", "for", "parameter", "closure parameter", "type parameter", "pattern")
 
 fun PsiElement.nextCode() = PsiTreeUtil.skipWhitespacesAndCommentsForward(this)
 
@@ -51,9 +53,7 @@ abstract class NameNode(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIden
             }
 
     val isLocal
-        get() =
-            kind in
-                setOf("let", "for", "parameter", "closure parameter", "type parameter", "pattern")
+        get() = kind in localKinds
 
     override fun getName() = text
 
@@ -156,13 +156,15 @@ internal fun PsiFile.declarationsByName() =
 
 private fun PsiFile.namespaceBindings() =
     CachedValuesManager.getCachedValue(this) {
-        CachedValueProvider.Result.create(names().filter { it.kind == "namespace" }, this)
+        CachedValueProvider.Result.create(
+            children.filter { it.node.elementType == T.NAMESPACE_DECL },
+            this,
+        )
     }
 
 fun PsiFile.ns(offset: Int) =
     namespaceBindings()
         .lastOrNull { it.textOffset <= offset }
-        ?.parent
         ?.text
         ?.substringAfter("namespace")
         ?.trim()
@@ -177,70 +179,84 @@ fun NameNode.signature() =
 
 fun NameNode.privateItem() = parent.prevCode()?.text == "priv"
 
-fun NameNode.scope(): PsiElement? {
-    if (kind == "pattern") return parent.nextCode()?.takeIf { it.node.elementType == T.BLOCK }
-    if (kind == "type parameter")
-        return parent.parent.children
-            .filterIsInstance<NameNode>()
-            .firstOrNull { it.kind != null }
-            ?.body()
-    if (kind == "parameter")
-        return parent.parent.children
-            .filterIsInstance<NameNode>()
-            .firstOrNull { it.kind == "fn" }
-            ?.body()
-    if (kind == "for")
-        return generateSequence(parent.nextCode()) { it.nextCode() }
-            .firstOrNull { it.node?.elementType == T.BLOCK }
-    return ownerBlock()
-}
+fun NameNode.scope(): PsiElement? =
+    when (kind) {
+        "pattern" -> parent.nextCode()?.takeIf { it.node.elementType == T.BLOCK }
+        "type parameter" ->
+            parent.parent.children
+                .filterIsInstance<NameNode>()
+                .firstOrNull { it.kind != null }
+                ?.body()
+        "parameter" ->
+            parent.parent.children
+                .filterIsInstance<NameNode>()
+                .firstOrNull { it.kind == "fn" }
+                ?.body()
+        "for" ->
+            generateSequence(parent.nextCode()) { it.nextCode() }
+                .firstOrNull { it.node?.elementType == T.BLOCK }
+        else -> ownerBlock()
+    }
 
-object ScopeResolver {
-    fun globals(project: Project): List<NameNode> {
-        if (DumbService.isDumb(project)) return emptyList()
-        return CachedValuesManager.getManager(project).getCachedValue(project) {
-            val manager = PsiManager.getInstance(project)
-            val names =
-                FileTypeIndex.getFiles(BloodFileType, GlobalSearchScope.projectScope(project))
-                    .flatMap { file ->
-                        manager.findFile(file)?.names().orEmpty().filter {
-                            it.kind != null && !it.isLocal && it.ownerBlock() == null
-                        }
+// Repeated names are common across functions. Only these need a second lookup by block.
+// Type parameters can also be visible in signatures, outside the declaration's body.
+private fun PsiFile.repeatedByScope() =
+    CachedValuesManager.getCachedValue(this) {
+        val groups =
+            declarationsByName()
+                .filterValues { it.size > 1 }
+                .mapValues { (_, nodes) ->
+                    nodes.groupBy {
+                        ProgressManager.checkCanceled()
+                        if (it.kind == "type parameter") null else it.scope()
                     }
-            CachedValueProvider.Result.create(
-                names,
-                PsiModificationTracker.MODIFICATION_COUNT,
-                com.intellij.openapi.roots.ProjectRootModificationTracker.getInstance(project),
-            )
+                }
+        CachedValueProvider.Result.create(groups, this)
+    }
+
+/** Resolve only the names needed by a receiver chain, including in incomplete code. */
+internal class VisibleNames(private val place: PsiElement) {
+    private val file = place.containingFile
+    private val ns by lazy { file.ns(place.textOffset) }
+
+    private fun candidates(name: String?): List<NameNode> {
+        val declarations = file.declarationsByName()
+        if (name == null) return declarations.values.flatten()
+        val matches = declarations[name] ?: return emptyList()
+        if (matches.size == 1) return matches
+        val groups = file.repeatedByScope()[name] ?: return matches
+        return buildList {
+            addAll(groups[null].orEmpty())
+            var current: PsiElement? = place
+            while (current != null && current !is PsiFile) {
+                if (current.node.elementType == T.BLOCK) addAll(groups[current].orEmpty())
+                current = current.parent
+            }
         }
     }
 
-    fun visible(place: PsiElement, lookup: String? = null): List<NameNode> {
-        val file = place.containingFile
-        val ns = file.ns(place.textOffset)
-        val local =
-            (if (lookup == null) file.declarationsByName().values.flatten()
-                else file.declarationsByName()[lookup].orEmpty())
-                .filter { n ->
-                    n.kind != null &&
-                        (!n.isLocal || n.textOffset < place.textOffset) &&
-                        n.visibleFrom(place)
-                }
-                .sortedByDescending { it.textOffset }
-        return local +
-            (if (lookup == null) globals(place.project)
-                else DeclarationIndex.named(place.project, lookup))
-                .filter {
-                    it.containingFile != file.originalFile &&
-                        (!it.privateItem() ||
-                            (it.containingFile.ns(it.textOffset) == ns &&
-                                it.containingFile.virtualFile?.manifest() ==
-                                    file.originalFile.virtualFile?.manifest() &&
-                                (it.kind != "fn" ||
-                                    it.parent.children.filterIsInstance<NameNode>().size == 1)))
-                }
-    }
+    fun local(name: String? = null): List<NameNode> =
+        candidates(name)
+            .filter { (!it.isLocal || it.textOffset < place.textOffset) && it.visibleFrom(place) }
+            .sortedByDescending { it.textOffset }
 
+    operator fun get(name: String): List<NameNode> = local(name) + external(name)
+
+    fun external(name: String, typesOnly: Boolean = false): List<NameNode> {
+        if (name.isEmpty()) return emptyList()
+        return DeclarationIndex.named(place.project, name, typesOnly).filter {
+            it.containingFile != file.originalFile &&
+                (!it.privateItem() ||
+                    (it.containingFile.ns(it.textOffset) == ns &&
+                        it.containingFile.virtualFile?.manifest() ==
+                            file.originalFile.virtualFile?.manifest() &&
+                        (it.kind != "fn" ||
+                            it.parent.children.filterIsInstance<NameNode>().size == 1)))
+        }
+    }
+}
+
+object ScopeResolver {
     fun resolve(n: NameNode): NameNode? {
         val file = n.containingFile
         if (n.prevCode()?.text == "." || n.nextCode()?.text == ":")
@@ -249,9 +265,9 @@ object ScopeResolver {
             MemberTypes.field(n)?.let {
                 return it
             }
+        val names = VisibleNames(n)
         val prefix = qualifier(n).ifEmpty { null }
         if (n.prevCode()?.text == "." && n.parent.node.elementType != T.IMPLEMENTATION) {
-            val names = visible(n)
             val type = MemberTypes.receiver(n, names)
             if (type != null)
                 MemberTypes.member(names, type, n.name)?.let {
@@ -259,14 +275,14 @@ object ScopeResolver {
                 }
             if (prefix == null) return null
         }
-        val matches = visible(n, n.name).filter { it.name == n.name }
         if (prefix == null) {
-            matches
+            val local = names.local(n.name)
+            local
                 .firstOrNull { it.isLocal }
                 ?.let {
                     return it
                 }
-            return matches.singleOrNull {
+            return (local + names.external(n.name)).singleOrNull {
                 it.kind !in setOf("field", "variant") &&
                     it.ownerBlock() == null &&
                     (it.kind == "namespace" ||
@@ -275,8 +291,9 @@ object ScopeResolver {
                                 it.parent.children.filterIsInstance<NameNode>().size == 1))
             }
         }
+        val matches = names[n.name]
         if (matches.isEmpty()) return null
-        val type = receiverType(visible(n), prefix)
+        val type = receiverType(names, prefix)
         return matches.singleOrNull {
             (it.containingFile.ns(it.textOffset) == prefix &&
                 (!it.privateItem() || it.containingFile == file.originalFile)) ||
@@ -324,9 +341,9 @@ class Classes : Symbols() {
     override fun accept(n: NameNode) = n.kind in typeKinds
 }
 
-fun receiverType(visible: List<NameNode>, path: String): String {
+internal fun receiverType(visible: VisibleNames, path: String): String {
     val receiver =
-        visible.firstOrNull { it.isLocal && it.name == path.substringBefore('.') } ?: return path
+        visible.local(path.substringBefore('.')).firstOrNull { it.isLocal } ?: return path
     val marker = (if (receiver.kind == "let") receiver.parent else receiver).nextCode()
     val value = marker?.nextCode() ?: return path
     var type =
@@ -335,8 +352,8 @@ fun receiverType(visible: List<NameNode>, path: String): String {
             marker.text != "=" -> return path
             value.node.elementType == T.PATH_LITERAL -> "str"
             value.nextCode()?.node?.elementType == T.ARGUMENTS ->
-                visible
-                    .singleOrNull { it.kind == "fn" && it.name == value.text }
+                visible[value.text]
+                    .singleOrNull { it.kind == "fn" }
                     ?.parent
                     ?.nextCode()
                     ?.takeIf { it.text == "->" }
@@ -345,7 +362,7 @@ fun receiverType(visible: List<NameNode>, path: String): String {
             else -> value.text
         }
     for (part in path.split('.').drop(1)) {
-        val struct = visible.singleOrNull { it.kind == "struct" && it.name == type } ?: return path
+        val struct = visible[type].singleOrNull { it.kind == "struct" } ?: return path
         type =
             struct
                 .body()

@@ -191,8 +191,7 @@ class BloodFileModel private constructor(
 
         private val NAMESPACE_TOKEN = Regex("r#[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*")
 
-        private fun build(file: BloodFile): BloodFileModel {
-            // Pass 1: namespace directives in source order.
+        private fun namespaces(file: BloodFile): List<NamespaceStart> {
             val namespaceStarts = ArrayList<NamespaceStart>()
             var top = file.node.firstChildNode
             while (top != null) {
@@ -209,15 +208,22 @@ class BloodFileModel private constructor(
                 top = top.treeNext
             }
 
-            fun namespaceAt(offset: Int): String {
-                var result = ""
-                for (ns in namespaceStarts) {
-                    if (ns.offset <= offset) result = ns.name else break
-                }
-                return result
-            }
+            return namespaceStarts
+        }
 
-            // Pass 2: declarations, members and lexical bindings.
+        /** Index headers without materializing PSI for local bindings and function bodies. */
+        internal fun headers(file: BloodFile): List<BloodTopLevelDecl> {
+            val starts = namespaces(file)
+            val elements = file.children.filterIsInstance<BloodNamedElementImpl>().filter { it.isTopLevelKind }
+            return topLevelDeclarations(file, elements) { offset ->
+                starts.lastOrNull { it.offset <= offset }?.name.orEmpty()
+            }
+        }
+
+        private fun build(file: BloodFile): BloodFileModel {
+            val namespaceStarts = namespaces(file)
+            fun namespaceAt(offset: Int) = namespaceStarts.lastOrNull { it.offset <= offset }?.name.orEmpty()
+
             val topLevelElements = ArrayList<BloodNamedElementImpl>()
             val memberElements = ArrayList<BloodNamedElementImpl>()
             val locals = HashMap<String, MutableList<BloodLocalBinding>>()

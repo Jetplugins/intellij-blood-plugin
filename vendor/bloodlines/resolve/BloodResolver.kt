@@ -96,7 +96,7 @@ object BloodResolver {
         hasLeadingDot: Boolean,
         file: BloodFile,
         model: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
         session: BloodSemanticSession,
     ): List<PsiElement?> {
         val targets = arrayOfNulls<PsiElement>(segments.size)

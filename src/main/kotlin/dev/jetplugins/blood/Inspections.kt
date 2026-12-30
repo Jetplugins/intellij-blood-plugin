@@ -1,39 +1,58 @@
 package dev.jetplugins.blood
 
 import com.intellij.codeInspection.*
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.*
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
 import dev.jetplugins.blood.generated.BloodTypes as T
+
+// Inspection visits can start in the middle of a file. Compute conflicts in source
+// order once, so a repeated name in another function never requires a backward scan.
+private fun PsiFile.declarationConflicts(): Set<NameNode> =
+    CachedValuesManager.getCachedValue(this) {
+        val conflicts = HashSet<NameNode>()
+        for ((name, declarations) in declarationsByName()) {
+            if (name == "_" || declarations.size < 2) continue
+            val parameters = HashSet<PsiElement>()
+            val types = HashSet<Pair<PsiElement?, String>>()
+            val locals = HashSet<PsiElement?>()
+            for (n in declarations) {
+                ProgressManager.checkCanceled()
+                val kind = n.kind
+                if (kind == "parameter" && !parameters.add(n.parent)) conflicts.add(n)
+                if (kind in typeKinds && !types.add(n.scope() to ns(n.textOffset))) conflicts.add(n)
+                if (n.isLocal) {
+                    val firstInScope = locals.add(n.scope())
+                    if (kind == "let" && !firstInScope) conflicts.add(n)
+                }
+            }
+        }
+        CachedValueProvider.Result.create(conflicts, this)
+    }
 
 class DeclarationInspection : LocalInspectionTool() {
     override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean) =
         object : PsiElementVisitor() {
             override fun visitElement(element: PsiElement) {
                 val n = element as? NameNode ?: return
-                if (n.kind == null || n.name == "_") return
-                val file = n.containingFile
-                val others =
-                    file.declarationsByName()[n.name].orEmpty().takeWhile {
-                        it.textOffset < n.textOffset
+                val kind = n.kind ?: return
+                if (kind != "parameter" && kind != "let" && kind !in typeKinds) return
+                if (n.name == "_") return
+                if (n in n.containingFile.declarationConflicts()) {
+                    when (kind) {
+                        "parameter" -> holder.registerProblem(n, "Duplicate parameter '${n.name}'")
+                        "let" ->
+                            holder.registerProblem(
+                                n,
+                                "Binding shadows a previous declaration",
+                                ProblemHighlightType.WEAK_WARNING,
+                            )
+                        else -> holder.registerProblem(n, "Duplicate type '${n.name}'")
                     }
-                if (n.kind == "parameter" && others.any { it.parent == n.parent })
-                    holder.registerProblem(n, "Duplicate parameter '${n.name}'")
-                if (
-                    n.kind in typeKinds &&
-                        others.any {
-                            it.kind in typeKinds &&
-                                it.scope() == n.scope() &&
-                                file.ns(it.textOffset) == file.ns(n.textOffset)
-                        }
-                )
-                    holder.registerProblem(n, "Duplicate type '${n.name}'")
-                if (n.kind == "let") {
-                    if (others.any { it.isLocal && it.scope() == n.scope() })
-                        holder.registerProblem(
-                            n,
-                            "Binding shadows a previous declaration",
-                            ProblemHighlightType.WEAK_WARNING,
-                        )
+                }
+                if (kind == "let") {
                     if (
                         n.parent.nextCode()?.text == "=" &&
                             n.parent.nextCode()?.nextCode()?.let { it.node.elementType == T.RB } !=

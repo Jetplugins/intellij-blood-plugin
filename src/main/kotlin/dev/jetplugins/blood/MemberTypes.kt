@@ -42,11 +42,12 @@ internal object MemberTypes {
                 .flatMap { it.children.filterIsInstance<NameNode>().filter { n -> n.kind == "fn" } }
     }
 
-    fun owner(visible: List<NameNode>, type: String): NameNode? {
+    fun owner(visible: VisibleNames, type: String): NameNode? {
         val path = type.substringBefore('<')
-        return visible.singleOrNull {
+        // A namespace can appear in hundreds of files without declaring a type of that name.
+        val name = base(type)
+        return (visible.local(name) + visible.external(name, typesOnly = true)).singleOrNull {
             it.kind in typeKinds &&
-                it.name == base(type) &&
                 ('.' !in path ||
                     it.containingFile.ns(it.textOffset) == path.substringBeforeLast('.'))
         }
@@ -81,7 +82,7 @@ internal object MemberTypes {
     fun result(fn: NameNode): String? =
         fn.parent.nextCode()?.takeIf { it.text == "->" }?.nextCode()?.let(::read)
 
-    fun binding(n: NameNode, visible: List<NameNode>, depth: Int = 0): String? {
+    fun binding(n: NameNode, visible: VisibleNames, depth: Int = 0): String? {
         if (depth > 12) return null
         val marker = (if (n.kind == "let") n.parent else n).nextCode() ?: return null
         val init = marker.nextCode() ?: return null
@@ -104,23 +105,22 @@ internal object MemberTypes {
         return null
     }
 
-    fun expression(node: PsiElement?, visible: List<NameNode>, depth: Int = 0): String? {
+    fun expression(node: PsiElement?, visible: VisibleNames, depth: Int = 0): String? {
         if (depth > 16 || node == null) return null
         val call = node.node.elementType == T.ARGUMENTS
         val id = (if (call) node.prevCode() else node) as? NameNode ?: return null
         val dot = id.prevCode()
         if (dot?.text != ".") {
             if (call)
-                return visible
+                return visible[id.name]
                     .singleOrNull {
-                        it.kind == "fn" &&
-                            it.name == id.name &&
-                            it.parent.children.filterIsInstance<NameNode>().size == 1
+                        it.kind == "fn" && it.parent.children.filterIsInstance<NameNode>().size == 1
                     }
                     ?.let(::result)
-            val local = visible.firstOrNull {
-                it.isLocal && it.name == id.name && it.textOffset < id.textOffset
-            }
+            val local =
+                visible.local(id.name).firstOrNull {
+                    it.isLocal && it.textOffset < id.textOffset
+                }
             return if (local != null) binding(local, visible, depth + 1) else id.name
         }
         val left = expression(dot.prevCode(), visible, depth + 1) ?: return null
@@ -135,7 +135,7 @@ internal object MemberTypes {
         return Conformance.parents(decl).flatMap(::fields).filter { it.kind == "fn" }
     }
 
-    fun member(visible: List<NameNode>, type: String, name: String): NameNode? {
+    fun member(visible: VisibleNames, type: String, name: String): NameNode? {
         val decl = owner(visible, type)
         if (decl != null)
             fields(decl)
@@ -143,25 +143,24 @@ internal object MemberTypes {
                 ?.let {
                     return it
                 }
-        val companion = visible.filter {
-            it.kind == "fn" &&
-                it.name == name &&
-                it.parent.text.startsWith("fn " + base(type) + ".")
-        }
+        val companion =
+            visible[name].filter {
+                it.kind == "fn" && it.parent.text.startsWith("fn " + base(type) + ".")
+            }
         if (companion.isNotEmpty()) return companion.singleOrNull()
         return decl?.let(::traitOperations)?.singleOrNull { it.name == name }
     }
 
-    fun expected(place: PsiElement, visible: List<NameNode>): String? {
+    fun expected(place: PsiElement, visible: VisibleNames): String? {
         val before = place.prevCode()?.prevCode()
         if (before?.text == "is") return expression(before.prevCode(), visible)
         if (before?.text == "=" && before.prevCode()?.prevCode()?.text == ":")
             return before.prevCode()?.text
         val block = place.ownerBlock()
-        return visible.firstOrNull { it.kind == "fn" && it.body() == block }?.let(::result)
+        return visible.local().firstOrNull { it.kind == "fn" && it.body() == block }?.let(::result)
     }
 
-    fun receiver(place: PsiElement, visible: List<NameNode>): String? {
+    fun receiver(place: PsiElement, visible: VisibleNames): String? {
         val dot = place.prevCode()?.takeIf { it.text == "." } ?: return null
         val node = dot.prevCode()
         return expression(node, visible) ?: expected(place, visible)
@@ -177,7 +176,7 @@ internal object MemberTypes {
 
     fun field(n: NameNode): NameNode? {
         val type = literalType(n) ?: return null
-        val owner = owner(ScopeResolver.visible(n, type), type) ?: return null
+        val owner = owner(VisibleNames(n), type) ?: return null
         return fields(owner).singleOrNull { it.name == n.name && it.kind == "field" }
     }
 }

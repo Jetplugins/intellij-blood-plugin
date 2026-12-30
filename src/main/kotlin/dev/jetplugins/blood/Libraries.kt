@@ -170,7 +170,7 @@ internal fun definitionFile(symbol: String, response: String): LightVirtualFile?
 fun NameNode.librarySymbol(): LibrarySymbol? {
     val path = qualifier(this)
     if (path.isEmpty() || path.substringBefore('.') in setOf("self", "this")) return null
-    val type = receiverType(ScopeResolver.visible(this), path)
+    val type = receiverType(VisibleNames(this), path)
     val entry =
         project.libraryMembers(path).firstOrNull { it.name == name && it.source != null }
             ?: project.libraryMembers(standardOwner(type)).firstOrNull {

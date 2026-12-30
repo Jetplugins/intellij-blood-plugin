@@ -89,8 +89,8 @@ internal class BloodRenameConflicts(
         BloodFileModel.get(declaration.containingFile as BloodFile).namespaceAt(declaration.textRange.startOffset)
 
     private fun topLevelNamed(qualifiedName: String): List<BloodNamedElementImpl> {
-        val snapshot = BloodProjectIndex.getInstance(element.project).snapshot()
-        return (snapshot?.byQualifiedName?.get(qualifiedName).orEmpty() + model.topLevelByQualifiedName[qualifiedName].orEmpty())
+        val snapshot = BloodProjectIndex.forProject(element.project)
+        return (snapshot?.qualified(qualifiedName).orEmpty() + model.topLevelByQualifiedName[qualifiedName].orEmpty())
             .map { it.element }.distinct()
     }
 
@@ -110,8 +110,8 @@ internal class BloodRenameConflicts(
             if (local != null) report(reference, "Local `$name` would hide the renamed ${kind(element)} in ${location(reference)}")
         }
         // An unqualified `Vec` in the namespace means the prelude type until the namespace declares its own.
-        val snapshot = BloodProjectIndex.getInstance(element.project).snapshot()
-        val files = snapshot?.declarations.orEmpty().filter { it.namespace == namespace }.mapNotNull { it.file as? BloodFile } + file
+        val snapshot = BloodProjectIndex.forProject(element.project)
+        val files = snapshot?.inNamespace(namespace).orEmpty().mapNotNull { it.file as? BloodFile } + file
         for (candidate in files.distinct()) {
             val candidateModel = BloodFileModel.get(candidate)
             // `test "x"` declares the name `x` in its namespace like any other item.

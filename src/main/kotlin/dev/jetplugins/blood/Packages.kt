@@ -36,12 +36,13 @@ abstract class ManifestString(node: ASTNode) : ASTWrapperPsiElement(node) {
         return object : PsiReferenceBase<ManifestString>(this, TextRange(1, textLength - 1), true) {
             override fun resolve(): PsiElement? {
                 if (key == "entry")
-                    return ScopeResolver.globals(project).singleOrNull {
-                        it.kind == "fn" &&
-                            it.containingFile.virtualFile.manifest() ==
-                                source.virtualFile.manifest() &&
-                            it.containingFile.ns(it.textOffset) + "." + it.name == path
-                    }
+                    return DeclarationIndex.named(project, path.substringAfterLast('.'))
+                        .singleOrNull {
+                            it.kind == "fn" &&
+                                it.containingFile.virtualFile.manifest() ==
+                                    source.virtualFile.manifest() &&
+                                it.containingFile.ns(it.textOffset) + "." + it.name == path
+                        }
                 val file = source.virtualFile?.parent?.findFileByRelativePath(path) ?: return null
                 return if (file.isDirectory) manager.findDirectory(file) else manager.findFile(file)
             }

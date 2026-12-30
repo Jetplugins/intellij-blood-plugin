@@ -31,7 +31,7 @@ internal fun ManifestString.interpolations(): List<PsiReference> {
                     ?.let {
                         return it
                     }
-                val visible = ScopeResolver.visible(element, name).filter { it.name == name }
+                val visible = VisibleNames(element)[name]
                 return visible.firstOrNull { it.isLocal }
                     ?: visible.singleOrNull {
                         it.containingFile.ns(it.textOffset) ==

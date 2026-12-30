@@ -30,7 +30,7 @@ internal enum class BloodAccessMode { READ, MUT, MOVE, UNKNOWN }
  */
 internal class BloodExpressions(val file: BloodFile) {
 
-    val session: BloodSemanticSession = BloodSemanticSession(file, BloodProjectIndex.getInstance(file.project).snapshot())
+    val session: BloodSemanticSession = BloodSemanticSession(file, BloodProjectIndex.forProject(file.project))
     val model: BloodFileModel = BloodFileModel.get(file)
 
     // ------------------------------------------------------------------

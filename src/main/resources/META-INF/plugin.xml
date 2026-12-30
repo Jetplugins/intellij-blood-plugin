@@ -46,6 +46,7 @@ to configure the compiler and language server. Debugging also requires <code>lld
     <breadcrumbsInfoProvider implementation="dev.jetplugins.blood.BloodCrumbs"/>
     <codeInsight.daemonBoundCodeVisionProvider implementation="dev.jetplugins.blood.UsageCounts"/>
     <fileBasedIndex implementation="dev.jetplugins.blood.DeclarationIndex"/>
+    <fileBasedIndex implementation="dev.jetplugins.blood.NamespaceIndex"/>
     <lang.commenter language="Blood" implementationClass="dev.jetplugins.blood.Comments"/>
     <lang.braceMatcher language="Blood" implementationClass="dev.jetplugins.blood.Braces"/>
     <lang.findUsagesProvider language="Blood" implementationClass="dev.jetplugins.blood.Usages"/>

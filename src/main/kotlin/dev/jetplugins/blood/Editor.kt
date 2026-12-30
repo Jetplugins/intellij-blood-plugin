@@ -180,7 +180,7 @@ class Completion : CompletionContributor(), com.intellij.openapi.project.DumbAwa
                             LookupElementBuilder.create(s).bold()
                         )
                     val path = qualifier(place)
-                    val visible = ScopeResolver.visible(place)
+                    val visible = VisibleNames(place)
                     val inferred = MemberTypes.receiver(place, visible)
                     val type = inferred?.let(MemberTypes::base) ?: receiverType(visible, path)
                     val members =
@@ -202,18 +202,21 @@ class Completion : CompletionContributor(), com.intellij.openapi.project.DumbAwa
                     val literal = (place as? NameNode)?.let(MemberTypes::literalType)
                     val owner = MemberTypes.owner(visible, literal ?: inferred ?: type)
                     val fields = owner?.let(MemberTypes::fields).orEmpty()
+                    // The expression contributor handles indexed namespace and companion
+                    // completions. This fallback supplies local names and library members.
+                    val local = visible.local()
                     val choices =
                         when {
                             member ->
                                 fields +
                                     owner?.let(MemberTypes::traitOperations).orEmpty() +
-                                    visible.filter {
+                                    local.filter {
                                         path.isNotEmpty() &&
                                             it.containingFile.ns(it.textOffset) == path ||
                                             it.parent.text.startsWith("fn $type.")
                                     }
-                            literal != null -> fields + visible
-                            else -> visible
+                            literal != null -> fields + local
+                            else -> local
                         }
                     for (n in choices.distinctBy { it.name }) {
                         if (n.text.contains(CompletionUtilCore.DUMMY_IDENTIFIER_TRIMMED)) continue
@@ -235,6 +238,19 @@ class Completion : CompletionContributor(), com.intellij.openapi.project.DumbAwa
 }
 
 class Documentation : AbstractDocumentationProvider(), com.intellij.openapi.project.DumbAware {
+    override fun getDocumentationElementForLookupItem(
+        psiManager: PsiManager,
+        item: Any,
+        element: PsiElement?,
+    ): PsiElement? {
+        // Only load the selected declaration. IntelliJ asks for PSI on every item when ranking.
+        if (item !is NamespaceIndex.Item)
+            return super.getDocumentationElementForLookupItem(psiManager, item, element)
+        if (!item.file.isValid) return null
+        val leaf = psiManager.findFile(item.file)?.findElementAt(item.entry.offset)
+        return (leaf?.parent as? NameNode)?.takeIf { it.name == item.entry.name }
+    }
+
     override fun generateDoc(element: PsiElement, originalElement: PsiElement?): String? {
         val symbol =
             when (element) {

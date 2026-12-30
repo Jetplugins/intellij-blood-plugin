@@ -34,7 +34,11 @@ internal object BloodOperationContracts {
         val all: List<BloodNamedElementImpl> get() = listOfNotNull(declaration) + implementations
     }
 
-    fun familyOf(operation: BloodNamedElementImpl): Family {
+    /** Reference resolution needs the contract only. Enumerate providers only for refactoring. */
+    fun declarationOf(operation: BloodNamedElementImpl): BloodNamedElementImpl? =
+        familyOf(operation, includeImplementations = false).declaration
+
+    fun familyOf(operation: BloodNamedElementImpl, includeImplementations: Boolean = true): Family {
         val owner = operation.memberOwner ?: return Family(null, listOf(operation), null)
         val name = operation.semanticName
         val contract = if (owner.node.elementType in CONTRACT_KINDS) {
@@ -45,6 +49,7 @@ internal object BloodOperationContracts {
                 ?: return Family(null, listOf(operation), reference.identifierText)
         }
         val declaration = operations(contract).firstOrNull { it.semanticName == name }
+        if (!includeImplementations) return Family(declaration, emptyList(), null)
         val implementations = providersOf(contract).flatMap { operations(it) }.filter { it.semanticName == name }
         return Family(declaration, implementations, null)
     }

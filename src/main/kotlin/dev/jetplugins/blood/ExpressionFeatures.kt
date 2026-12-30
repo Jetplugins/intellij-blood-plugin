@@ -30,8 +30,7 @@ internal fun NameNode.semanticDeclaration(): Decl? =
 internal fun PsiFile.expressionTarget(offset: Int): NameNode? {
     val target = referenceAt(offset)?.reference?.resolve() as? Decl ?: return null
     val operation =
-        if (target.kind === E.OP_DECL) BloodOperationContracts.familyOf(target).declaration
-        else null
+        if (target.kind === E.OP_DECL) BloodOperationContracts.declarationOf(target) else null
     val id = (operation ?: target).nameIdentifier ?: return null
     val source = id.containingFile.viewProvider.getPsi(Blood) ?: return null
     return source.findElementAt(id.textOffset)?.parent as? NameNode

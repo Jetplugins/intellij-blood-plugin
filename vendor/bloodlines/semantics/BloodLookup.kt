@@ -33,11 +33,11 @@ internal object BloodLookup {
     private fun topLevelByQualified(
         qualified: String,
         model: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): List<BloodTopLevelDecl> {
         // The reference file's own model is always merged, so names resolve in a
         // file the project index does not cover.
-        val indexed = snapshot?.byQualifiedName?.get(qualified).orEmpty()
+        val indexed = snapshot?.qualified(qualified).orEmpty()
         val local = model.topLevelByQualifiedName[qualified].orEmpty()
         if (local.isEmpty()) return indexed
         if (indexed.isEmpty()) return local
@@ -50,7 +50,7 @@ internal object BloodLookup {
         offset: Int,
         file: BloodFile,
         model: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): HeadHit? {
         for (length in segments.size downTo 1) {
             val decl = resolvePrefix(segments, length, offset, file, model, snapshot) ?: continue
@@ -71,7 +71,7 @@ internal object BloodLookup {
         offset: Int,
         file: BloodFile,
         model: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): BloodTopLevelDecl? =
         if (segments.isEmpty()) null else resolvePrefix(segments, segments.size, offset, file, model, snapshot)
 
@@ -81,7 +81,7 @@ internal object BloodLookup {
         offset: Int,
         file: BloodFile,
         model: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): BloodTopLevelDecl? {
         val head = if (length == 1) segments[0] else segments.subList(0, length).joinToString(".")
         val absoluteOnly = segments.size > 1 && segments[0] == "std"
@@ -109,7 +109,7 @@ internal object BloodLookup {
         owner: BloodNamedElementImpl,
         memberName: String,
         refModel: BloodFileModel,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): List<BloodTopLevelDecl> {
         val key = declKey(owner)
         if (key.isEmpty()) return emptyList()
@@ -124,7 +124,7 @@ internal object BloodLookup {
     fun companionOwner(
         fn: BloodNamedElementImpl,
         file: BloodFile,
-        snapshot: BloodProjectIndex.Snapshot?,
+        snapshot: BloodProjectIndex?,
     ): BloodTopLevelDecl? {
         val model = BloodFileModel.get(file)
         val decl = model.topLevelAt(fn.textRange.startOffset) ?: return null
