@@ -38,11 +38,12 @@ internal fun patchBlood(source: String, diff: String): String {
 }
 
 internal fun BloodContext.upgrade() {
-    val from = ask("Migrate from Blood version", projectPin(root) ?: "0.0.23") ?: return
-    val to = ask("Target compiler version", "0.0.26") ?: return
+    val from = ask("Migrate from Blood version", projectPin(root) ?: "0.0.26") ?: return
+    val to = ask("Target compiler version", release) ?: return
     require(listOf(from, to).all { it.matches(Regex("""\d+\.\d+\.\d+""")) }) {
-        "Enter a version such as 0.0.26"
+        "Enter a version such as $release"
     }
+    if (to == "0.0.27" && !checkGrants()) return
     cli(listOf("--json", "rewrite", "--from", from, "--to", to)) { raw ->
         val data = com.google.gson.JsonParser.parseString(raw).asJsonObject
         require(data.field("applied") == "false") { raw }

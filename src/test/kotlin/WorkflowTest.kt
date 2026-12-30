@@ -139,7 +139,8 @@ fn add(id: u64, value: str)
     }
 
     fun testPreviewStarterAndCompanion() {
-        val compiler = System.getenv("BLOOD_UI_26") ?: return
+        val compiler =
+            System.getenv("BLOOD_EXAMPLE_COMPILER") ?: System.getenv("BLOOD_UI_26") ?: return
         if (System.getenv("BLOOD_UI_ARCHIVES") == null) return
         val program = ProjectKind.UI.files("sample").getValue("main.blood")
         val line = program.lines().first { "struct Model" in it }
@@ -225,13 +226,35 @@ fn add(id: u64, value: str)
                 assertTrue(
                     expanded(command("show", "--expanded", "sample.Entry")).contains("from_json")
                 )
-                if (bin == System.getenv("BLOOD_UI_26")) {
+                val version =
+                    ProcessBuilder(bin, "version")
+                        .directory(dir)
+                        .start()
+                        .inputStream
+                        .bufferedReader()
+                        .readText()
+                        .trim()
+                        .split(" ")
+                        .getOrNull(1)
+                if (version == "0.0.26" || version == "0.0.27") {
+                    if (version == "0.0.27") {
+                        val packages = packageList(command("pkg", "search"))
+                        assertTrue(packages.size >= 128)
+                        assertTrue(packages.keys.any { it.startsWith("mcp.client ") })
+                    }
                     assertTrue(
                         packageList(command("pkg", "search")).keys.any { it.startsWith("verify ") }
                     )
                     assertEquals(
                         "false",
-                        command("rewrite", "--from", "0.0.23", "--to", "0.0.26").field("applied"),
+                        command(
+                                "rewrite",
+                                "--from",
+                                if (version == "0.0.27") "0.0.26" else "0.0.23",
+                                "--to",
+                                version,
+                            )
+                            .field("applied"),
                     )
                 }
             } finally {
