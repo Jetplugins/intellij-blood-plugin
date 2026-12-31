@@ -6,7 +6,7 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 - **Language Guide** reads the topics shipped with the configured toolchain.
 - **Scratch Files and Examples** creates an editable temporary tab. Run a standalone program, select an expression such as `2u64 + 3u64`, or run a self-contained fenced Blood example. Short results appear beside the caret. The temporary program runs separately from the current package. Choose **Open runnable example** for six small programs covering views, integer constraints, enums, clocks, tasks and properties. Edit a tab, then choose **Run scratch file**. Save anything you want to keep.
-- **New Project → Blood** adds a command-line program, a property test, a native window and an HTTP service. The last two templates target Blood 0.0.27 and require external packages. Review the generated manifest before fetching packages. The UI template allows native callbacks. The HTTP template grants services access to the network and file system and serves on port 8080 when started.
+- **New Project → Blood** adds a command-line program, a property test, a native window and an HTTP service. The last two templates target Blood 0.0.28 and require external packages. Review the generated manifest before fetching packages. The UI template allows native callbacks. The HTTP template grants services access to the network and file system and serves on port 8080 when started.
 
 ## Code
 
@@ -28,9 +28,19 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 ## Projects
 
-**Manage Packages** uses the compiler’s offline catalog on 0.0.26 and 0.0.27. On earlier versions use the direct name or source option where supported. Review the compiler’s dry run and requested privileges. Transitive grants, callbacks and dependencies with custom sources may require additional manifest edits. **Dependencies and Capabilities** lists explicit dependency paths and grants. Attach cached sources for this session from **Manage Packages**. Fetch them first if absent.
+**Manage Packages** uses the compiler’s offline catalog on 0.0.26 and later. On earlier versions use the direct name or source option where supported. Review the compiler’s dry run and requested privileges. Transitive grants, callbacks and dependencies with custom sources may require additional manifest edits. **Dependencies and Capabilities** lists explicit dependency paths and grants. Attach cached sources for this session from **Manage Packages**. Fetch them first if absent.
 
 **Migrate Blood Compiler Version** uses the configured target compiler's bundled migrations. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
+
+### Moving a project to Blood 0.0.28
+
+In **Settings → Languages & Frameworks → Blood**, [select the 0.0.28 compiler](screenshots/blood28-settings.png). If the install button shows a pinned version, browse to the 0.0.28 executable. For UI previews, install the matching sources under **UI Previews**.
+
+Choose **Tools → Blood → Projects → Migrate Blood Compiler Version**. [Check the current and target versions](screenshots/blood28-migration.png) and choose **Preview Migration**. The plugin uses the project pin when available and otherwise suggests 0.0.27. It checks the active package and enclosing workspace manifests smaller than 1 MiB before running the compiler.
+
+If [Review Removed Backends](screenshots/blood28-backends.png) opens, select a row and choose **Go to Source**. Replace the official `crypto.openssl` and `tls.openssl` dependencies with `crypto.awslc` and `tls.awslc` respectively. Review matching grant paths, `Sys` and `Live` providers, and native FFI permissions. The TLS backend also requires `.Fs` and `.Random`. Recheck the migration after editing. The plugin leaves these permission decisions to you.
+
+Review the [upstream migration sheet](https://github.com/anomalyco/blood/releases/download/v0.0.28/UPGRADE.md) for behavior changes and updates to exhaustive UI patterns. Review the lockfile after `blood pkg lock`. For an offline build, fetch locked native archives while connected using `blood pkg fetch`. Check project and external version pins separately and run `blood check`, `blood lint` and `blood test`.
 
 ### Moving a project to Blood 0.0.27
 

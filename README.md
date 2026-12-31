@@ -2,7 +2,7 @@
 
 Blood Pro brings code completion, cross-file refactoring, testing and LLDB debugging to Blood projects in IntelliJ IDEA. Its native parser and type inference work without a compiler. Connect the [Blood](https://blood-lang.org/) toolchain for live diagnostics, standard library navigation and compiler checks on selected refactorings.
 
-This Kotlin development preview targets IntelliJ Platform 2025.2 or newer and [Blood 0.0.27](https://blood-lang.org/changelog). It requires Red Hat LSP4IJ.
+This Kotlin development preview targets IntelliJ Platform 2025.2 or newer and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28). It requires Red Hat LSP4IJ.
 
 ![Blood completion in IntelliJ IDEA](docs/screenshots/completion.png)
 
@@ -35,7 +35,7 @@ To isolate high CPU use, temporarily clear **Use the Blood language server** and
 ## Preview a Blood UI
 
 1. Use IntelliJ IDEA 2025.2 or newer with the bundled JetBrains Runtime and JCEF. Open [samples/ui](samples/ui) as a trusted project. Each sample is a standalone view.
-2. Choose a Blood 0.0.27, 0.0.26 or 0.0.23 compiler in **Settings → Languages & Frameworks → Blood**. Under **UI Previews**, install the matching sources from GitHub. The plugin verifies the download. Install LLVM 23 LLD and select its `wasm-ld` executable there if it is outside PATH.
+2. Choose a Blood 0.0.28, 0.0.27, 0.0.26 or 0.0.23 compiler in **Settings → Languages & Frameworks → Blood**. Under **UI Previews**, install the matching sources from GitHub. The plugin verifies the download. Install LLVM 23 LLD and select its `wasm-ld` executable there if it is outside PATH.
 3. Open `checklist.blood` and click the preview gutter icon on `draw`. Alternatively use **Alt+Enter → Preview Blood UI** or the editor context menu. Toggle **Docs reviewed** to enable the sample button. The example only updates its local state.
 4. Choose **Fit** or a viewport size, or enter custom dimensions such as `414 × 896`. Use the camera to export the visible preview as a PNG in the project root. **Rebuild** applies edits and resets state. Resize the running view without rebuilding. Open **Preview tools** beside the camera for visual comparisons, accessible controls and helper files. Rebuild on save is optional. A compiler failure leaves the previous view running. **Stop** releases the browser and server.
 
