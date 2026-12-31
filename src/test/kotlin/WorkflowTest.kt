@@ -184,7 +184,11 @@ fn add(id: u64, value: str)
 
     fun testLiveTools() {
         val compilers =
-            listOfNotNull(detect().takeIf { it.isNotBlank() }, System.getenv("BLOOD_UI_26"))
+            listOfNotNull(
+                    System.getenv("BLOOD_EXAMPLE_COMPILER") ?: detect().takeIf { it.isNotBlank() },
+                    System.getenv("BLOOD_UI_27"),
+                    System.getenv("BLOOD_UI_26"),
+                )
                 .distinct()
         for (bin in compilers) {
             val dir = Files.createTempDirectory("blood-tools").toFile()
@@ -236,27 +240,29 @@ fn add(id: u64, value: str)
                         .trim()
                         .split(" ")
                         .getOrNull(1)
-                if (version == "0.0.26" || version == "0.0.27") {
-                    if (version == "0.0.27") {
-                        val packages = packageList(command("pkg", "search"))
-                        assertTrue(packages.size >= 128)
-                        assertTrue(packages.keys.any { it.startsWith("mcp.client ") })
+                val previous =
+                    when (version) {
+                        "0.0.28" -> "0.0.27"
+                        "0.0.27" -> "0.0.26"
+                        "0.0.26" -> "0.0.23"
+                        else -> continue
                     }
-                    assertTrue(
-                        packageList(command("pkg", "search")).keys.any { it.startsWith("verify ") }
-                    )
-                    assertEquals(
-                        "false",
-                        command(
-                                "rewrite",
-                                "--from",
-                                if (version == "0.0.27") "0.0.26" else "0.0.23",
-                                "--to",
-                                version,
-                            )
-                            .field("applied"),
-                    )
+                val packages = packageList(command("pkg", "search")).values.map { it.field("name") }
+                assertTrue("verify" in packages)
+                if (version != "0.0.26") {
+                    assertTrue(packages.size >= 128)
+                    assertTrue("mcp.client" in packages)
                 }
+                if (version == "0.0.28") {
+                    assertTrue(
+                        packages.containsAll(listOf("crypto.awslc", "tls.awslc", "motion", "otel"))
+                    )
+                    assertFalse("crypto.openssl" in packages || "tls.openssl" in packages)
+                }
+                assertEquals(
+                    "false",
+                    command("rewrite", "--from", previous, "--to", version).field("applied"),
+                )
             } finally {
                 dir.deleteRecursively()
             }
