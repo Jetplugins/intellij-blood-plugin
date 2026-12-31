@@ -2,11 +2,11 @@ package dev.jetplugins.blood
 
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.IOException
 import java.nio.file.Files
-import junit.framework.TestCase
 
-class InstallationTest : TestCase() {
+class InstallationTest : BasePlatformTestCase() {
     fun testReleaseArchives() {
         val entries =
             requireNotNull(javaClass.getResourceAsStream("/checksums.txt")).bufferedReader().use {

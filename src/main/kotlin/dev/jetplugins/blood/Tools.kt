@@ -17,7 +17,7 @@ import java.security.MessageDigest
 
 val executableName
     get() = if (SystemInfo.isWindows) "blood.exe" else "blood"
-const val release = "0.0.27"
+const val release = "0.0.28"
 val managed
     get() = File(PathManager.getSystemPath(), "blood/toolchains/$release")
 
@@ -58,6 +58,8 @@ fun detect(): String =
         listOf(
             managed,
             File(System.getProperty("user.home"), ".blood/bin"),
+            File(managed.parentFile, "0.0.27"),
+            File(managed.parentFile, "0.0.26"),
             File(managed.parentFile, "0.0.23"),
         ),
         System.getenv("PATH").orEmpty(),

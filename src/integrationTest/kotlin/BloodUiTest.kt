@@ -185,14 +185,14 @@ priv fn invoice() -> u64 {
                         val field = textField { byAccessibleName("Blood executable") }
                         val longPath =
                             root
-                                .resolve("Project Tools/Blood SDKs/0.0.27/Release/bin/blood")
+                                .resolve("Project Tools/Blood SDKs/0.0.28/Release/bin/blood")
                                 .toString()
                         field.text = longPath
                         check(field.text == longPath)
                         capture("long-path", component)
                         if (System.getenv("BLOOD_INSTALL_TEST") == "true") {
-                            button("Install Blood 0.0.27…").click()
-                            waitFor("Installed compiler is selected", 120.seconds) {
+                            button("Install Blood 0.0.28…").click()
+                            waitFor("Installed compiler is selected", 300.seconds) {
                                 field.text != longPath &&
                                     Files.isExecutable(Path.of(field.text)) &&
                                     Files.isRegularFile(Path.of(field.text))
