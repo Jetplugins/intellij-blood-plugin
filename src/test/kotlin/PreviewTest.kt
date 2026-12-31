@@ -8,7 +8,9 @@ class PreviewTest : TestCase() {
 
     fun testSupportedReleases() {
         assertEquals(release, PreviewBuild.versions.first())
-        assertTrue(PreviewBuild.versions.containsAll(listOf("0.0.23", "0.0.26", "0.0.27")))
+        assertTrue(
+            PreviewBuild.versions.containsAll(listOf("0.0.23", "0.0.26", "0.0.27", "0.0.28"))
+        )
     }
 
     fun testTargets() {
@@ -76,7 +78,12 @@ class PreviewTest : TestCase() {
     fun testRealWasm() {
         if (System.getenv("BLOOD_UI_ARCHIVES") == null) return
         for (bin in
-            listOfNotNull(detect(), System.getenv("BLOOD_UI_26"), System.getenv("BLOOD_UI_23"))
+            listOfNotNull(
+                    System.getenv("BLOOD_EXAMPLE_COMPILER") ?: detect(),
+                    System.getenv("BLOOD_UI_27"),
+                    System.getenv("BLOOD_UI_26"),
+                    System.getenv("BLOOD_UI_23"),
+                )
                 .distinct()) {
             val target = uiTargets(source).single()
             val files = PreviewBuild.build(bin, "", source, target, "", false) {}
