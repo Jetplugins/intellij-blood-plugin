@@ -170,10 +170,19 @@ internal fun projectPin(root: File?): String? {
 object Installer {
     fun install(indicator: ProgressIndicator): File =
         installInto(indicator, managed) { archive ->
-            HttpRequests.request(
-                    "https://github.com/anomalyco/blood/releases/download/v$release/${archive.name}"
+            try {
+                HttpRequests.request(
+                        "https://github.com/anomalyco/blood/releases/download/v$release/${archive.name}"
+                    )
+                    .connect { it.saveToFile(archive, indicator) }
+            } catch (error: java.io.IOException) {
+                indicator.checkCanceled()
+                // Redirect errors can include the entire signed release URL.
+                throw java.io.IOException(
+                    "Could not download Blood $release from GitHub. Check your connection, proxy settings and disk space, then try again.",
+                    error,
                 )
-                .connect { it.saveToFile(archive, indicator) }
+            }
         }
 
     internal fun installInto(
