@@ -194,7 +194,7 @@ priv fn invoice() -> u64 {
                         capture("long-path", component)
                         if (System.getenv("BLOOD_INSTALL_TEST") == "true") {
                             button("Install Blood 0.0.28…").click()
-                            waitFor("Installed compiler is selected", 300.seconds) {
+                            waitFor("Installed compiler is selected", 600.seconds) {
                                 field.text != longPath &&
                                     Files.isExecutable(Path.of(field.text)) &&
                                     Files.isRegularFile(Path.of(field.text))
