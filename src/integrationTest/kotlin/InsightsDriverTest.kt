@@ -293,7 +293,8 @@ interface InsightSelection {
 
 fun captureDialog(name: String, title: String) {
     if (System.getenv("BLOOD_SCREENSHOTS") != "true") return
-    val output = Files.createDirectories(Path.of("build/gallery"))
+    val output =
+        Files.createDirectories(Path.of(System.getenv("BLOOD_UI_OUTPUT") ?: "build/gallery"))
 
     val lookup =
         ProcessBuilder(

@@ -14,7 +14,6 @@ import com.intellij.ide.starter.models.*
 import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
-import com.intellij.tools.ide.starter.product.idea.ultimate.IdeaUltimate
 import java.nio.file.*
 import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Test
@@ -31,7 +30,7 @@ class PreviewDriverTest {
         Starter.newContext(
                 "bloodPreview",
                 TestCase(
-                    IdeInfo.IdeaUltimate.copy(version = "2025.2", buildNumber = ""),
+                    driverIde(),
                     LocalProjectInfo(root),
                 ),
             )
@@ -236,7 +235,7 @@ class PreviewDriverTest {
                         capture("small")
                         driver.withContext(OnDispatcher.EDT) { frame.setBounds(90, 76, 1280, 800) }
                         Thread.sleep(900)
-                        capture("compact")
+                        capture("preview-compact")
                     }
                     press(x("//div[@accessiblename='Stop preview']").component)
                     waitFor("Stopped", 10.seconds) {

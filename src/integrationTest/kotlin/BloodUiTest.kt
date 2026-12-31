@@ -16,7 +16,6 @@ import com.intellij.ide.starter.models.*
 import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
-import com.intellij.tools.ide.starter.product.idea.ultimate.IdeaUltimate
 import java.nio.file.*
 import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Test
@@ -79,7 +78,7 @@ priv fn invoice() -> u64 {
         Starter.newContext(
                 "bloodEditor",
                 TestCase(
-                    IdeInfo.IdeaUltimate.copy(version = "2025.2", buildNumber = ""),
+                    driverIde(),
                     LocalProjectInfo(root),
                 ),
             )
@@ -108,7 +107,10 @@ priv fn invoice() -> u64 {
                     Thread.sleep(1300)
                     if (System.getenv("BLOOD_SCREENSHOTS") == "true") {
                         val rect = withContext(OnDispatcher.EDT) { target.getBounds() }
-                        val output = Files.createDirectories(Path.of("build/gallery"))
+                        val output =
+                            Files.createDirectories(
+                                Path.of(System.getenv("BLOOD_UI_OUTPUT") ?: "build/gallery")
+                            )
                         check(
                             ProcessBuilder(
                                     "/usr/sbin/screencapture",
