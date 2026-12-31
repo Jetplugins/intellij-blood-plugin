@@ -72,43 +72,105 @@ internal fun grantIssues(text: String, file: File): List<InsightRow> {
     return issues
 }
 
+// Blood rewrite reports provider uses, but removed dependencies can prevent it loading a package.
+internal fun backendIssues(text: String, file: File): List<InsightRow> {
+    if (".openssl" !in text) return emptyList()
+    val rows = mutableListOf<InsightRow>()
+    var line = 1
+    var cursor = 0
+    for (edge in manifestEdges(text)) {
+        if (edge.source != null && edge.source != "Blood") continue
+        val lexer = BloodLexer().apply { start(text, edge.start, edge.end, 0) }
+        var field = ""
+        var depth = 0
+        while (lexer.tokenType != null) {
+            val token = lexer.tokenText
+            when {
+                token == "{" -> depth++
+                token == "}" -> depth--
+                depth != 1 -> Unit
+                token == "]" -> field = ""
+                token.firstOrNull()?.isLetter() == true -> field = token
+                token == "\"tls.openssl\"" || token == "\"crypto.openssl\"" -> {
+                    if (field == (if (edge.grant) "via" else "name")) {
+                        while (cursor < lexer.tokenStart) if (text[cursor++] == '\n') line++
+                        val old = token.trim('"')
+                        val replacement = old.substringBefore('.') + ".awslc"
+                        val detail =
+                            if (edge.grant)
+                                "Update the grant path to use $replacement and check the matching dependency."
+                            else
+                                "Replace $old with $replacement and review allow_ffi: true" +
+                                    (if (old == "tls.openssl") " and caps: [.Fs, .Random]"
+                                    else "") +
+                                    ". Update the corresponding Sys and Live providers."
+                        rows +=
+                            InsightRow(
+                                file.name,
+                                line.toString(),
+                                "$old → $replacement",
+                                detail,
+                                BloodLocation(file.path, line, 1, "Removed backend"),
+                            )
+                    }
+                }
+            }
+            lexer.advance()
+        }
+    }
+    return rows
+}
+
 internal fun migrationWorkspace(root: File, projectRoot: File): File? =
     generateSequence(root) { it.parentFile }
         .takeWhile { it.toPath().startsWith(projectRoot.toPath()) }
         .map { it.resolve("workspace.blood") }
         .firstOrNull { it.isFile }
 
-internal fun BloodContext.checkGrants(workspace: File?, onReady: () -> Unit) {
+internal fun BloodContext.checkMigrationManifests(
+    workspace: File?,
+    target: String,
+    onReady: () -> Unit,
+) {
     FileDocumentManager.getInstance().saveAllDocuments()
-    object : Task.Backgroundable(project, "Checking Blood grant sources", true) {
-            private var rows = emptyList<InsightRow>()
+    object : Task.Backgroundable(project, "Checking Blood manifests", true) {
+            private val grants = mutableListOf<InsightRow>()
+            private val backends = mutableListOf<InsightRow>()
 
             override fun run(indicator: ProgressIndicator) {
-                rows =
-                    listOfNotNull(workspace, root.resolve("package.blood"))
-                        .filter { it.isFile && it.length() < 1048576 }
-                        .flatMap {
-                            indicator.checkCanceled()
-                            grantIssues(it.readText(), it)
-                        }
+                listOfNotNull(workspace, root.resolve("package.blood"))
+                    .filter { it.isFile && it.length() < 1048576 }
+                    .forEach {
+                        indicator.checkCanceled()
+                        val text = it.readText()
+                        grants += grantIssues(text, it)
+                        if (target == "0.0.28") backends += backendIssues(text, it)
+                    }
             }
 
             override fun onThrowable(error: Throwable) {
-                if (!this@checkGrants.project.isDisposed)
+                if (!this@checkMigrationManifests.project.isDisposed)
                     fail(error.message ?: "Cannot read Blood manifest")
             }
 
             override fun onSuccess() {
-                if (this@checkGrants.project.isDisposed) return
+                if (this@checkMigrationManifests.project.isDisposed) return
                 safe {
-                    if (rows.isEmpty()) onReady()
-                    else
+                    if (backends.isNotEmpty())
+                        explore(
+                            "Review Removed Backends",
+                            "Blood $target replaces the OpenSSL packages.\nUpdate the listed entries, then preview the migration again.",
+                            backends,
+                            listOf("Manifest", "Line", "Package change"),
+                        )
+                    else if (grants.isNotEmpty())
                         explore(
                             "Review Grant Sources",
-                            "Blood 0.0.27 requires a source for every grant.\nOpen each grant and match its source to the dependency.",
-                            rows,
+                            "Blood $target requires a source for every grant.\nOpen each grant and match its source to the dependency.",
+                            grants,
                             listOf("Manifest", "Line", "Dependency path"),
                         )
+                    else onReady()
                 }
             }
         }

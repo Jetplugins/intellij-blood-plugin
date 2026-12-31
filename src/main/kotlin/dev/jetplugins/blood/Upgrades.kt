@@ -58,7 +58,7 @@ class MigrationAction : DumbAwareAction() {
 
 private fun BloodContext.upgrade() {
     val workspace = migrationWorkspace(root, java.io.File(project.basePath ?: root.path))
-    val current = JBTextField(projectPin(workspace?.parentFile) ?: projectPin(root) ?: "0.0.26", 14)
+    val current = JBTextField(projectPin(workspace?.parentFile) ?: projectPin(root) ?: "0.0.27", 14)
     val target = JBTextField(release, 14)
     val dialog =
         object : DialogWrapper(project) {
@@ -89,7 +89,8 @@ private fun BloodContext.upgrade() {
     if (!dialog.showAndGet()) return
     val from = current.text.trim()
     val to = target.text.trim()
-    if (to == "0.0.27") checkGrants(workspace) { previewMigration(from, to) }
+    if (to == "0.0.27" || to == "0.0.28")
+        checkMigrationManifests(workspace, to) { previewMigration(from, to) }
     else previewMigration(from, to)
 }
 

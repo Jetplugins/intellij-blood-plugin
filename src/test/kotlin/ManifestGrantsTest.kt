@@ -38,6 +38,28 @@ class ManifestGrantsTest : TestCase() {
         assertTrue(edges.last(), edges.last().contains(".Net") && edges.last().contains(".Git"))
     }
 
+    fun testRemovedBackendsInDependenciesAndGrantPaths() {
+        val manifest =
+            """Package {
+    // Dep { name: "tls.openssl" }
+    deps: [
+        Dep { name: "crypto.openssl", source: .Blood }
+        Dep { name: "tls.openssl", source: .Git { url: "https://example.org/lib" } }
+        Dep { name: "crypto.openssl", source: .Path { path: "../custom" } }
+        Dep { name: "tls.awslc", source: .Blood }
+        Dep { name: "quic", source: .Blood } // "tls.openssl"
+    ]
+    grants: [Grant { via: ["http", "tls.openssl"], source: .Blood }]
+}"""
+        val rows = backendIssues(manifest, File("package.blood"))
+        assertEquals(listOf(4, 10), rows.map { it.location?.line })
+        assertEquals("crypto.openssl → crypto.awslc", rows.first().description)
+        assertTrue(rows.last().detail.contains("tls.awslc"))
+        val tls = backendIssues("""Dep { name: "tls.openssl" }""", File("package.blood")).single()
+        assertTrue(tls.detail.contains(".Random"))
+        assertTrue(tls.detail.contains("allow_ffi"))
+    }
+
     fun testStarter() {
         val manifest = ProjectKind.HTTP.files("sample").getValue("package.blood")
         assertEquals(3, manifestEdges(manifest).count { it.grant && it.source == "Blood" })
