@@ -4,14 +4,15 @@
 
 ### Added
 
-- **Blood 0.0.28 support.** Install the new compiler and matching UI preview sources. Previews also work with 0.0.27, 0.0.26 and 0.0.23.
+- **Blood 0.0.28 support.** Install the compiler and matching UI preview sources in Settings. You can still preview projects using Blood 0.0.27, 0.0.26 and 0.0.23.
 - **Migration to 0.0.28.** Find removed OpenSSL packages in dependencies and grant paths, jump to the affected lines, and review the AWS-LC replacements before changing permissions.
 
 ### Changed
 
 ### Fixed
 
-- **IntelliJ compatibility.** Blood can load the test runner on IntelliJ 2026.3. Updated editor navigation, refactoring, benchmark hints, WebAssembly tool lookup, licensing, and run and debug configurations while retaining support for IntelliJ 2025.2.
+- **IntelliJ compatibility.** The test runner now loads on IntelliJ 2026.3. Editor navigation, refactoring, benchmark hints, WebAssembly tool lookup, licensing, and run and debug configurations use updated IntelliJ APIs while retaining support for IntelliJ 2025.2.
+- **Toolchain installation.** Failed downloads no longer expose temporary download URLs in error messages.
 
 ## 2026.1.6 - 2026-12-30
 
