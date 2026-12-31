@@ -4,10 +4,16 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 2026.1.7 - 2026-12-31
+
+### Added
+
 - **Blood 0.0.28 support.** Install the compiler and matching UI preview sources in Settings. You can still preview projects using Blood 0.0.27, 0.0.26 and 0.0.23.
 - **Migration to 0.0.28.** Find removed OpenSSL packages in dependencies and grant paths, jump to the affected lines, and review the AWS-LC replacements before changing permissions.
-
-### Changed
 
 ### Fixed
 
