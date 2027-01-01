@@ -60,7 +60,10 @@ class PreviewDriverTest {
                         !driver.service(BloodDumb::class, contextProject).isDumb()
                     }
                     driver.withContext(OnDispatcher.EDT) {
-                        frame.setBounds(90, 76, 1280, 800)
+                        // Keep the interactive canvas on the hosted 1024 × 768 desktops.
+                        if (System.getenv("RUNNER_OS") in listOf("Windows", "macOS"))
+                            frame.setBounds(0, 30, 1024, 660)
+                        else frame.setBounds(90, 76, 1280, 800)
                         frame.toFront()
                         driver.cast(editor.editor, BloodEditor::class).setFontSize(14)
                     }

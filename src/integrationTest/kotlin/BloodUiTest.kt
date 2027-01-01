@@ -100,6 +100,20 @@ priv fn invoice() -> u64 {
             .useDriverAndCloseIde {
                 waitForBloodProject()
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
+                // The runner's Dock or taskbar can cover the dialog's bottom row.
+                fun closeDialog(
+                    dialog: Window,
+                    button: com.intellij.driver.sdk.ui.remote.Component,
+                ) {
+                    val action = cast(button, ServerCloseButton::class)
+                    withContext(OnDispatcher.EDT) {
+                        check(button.isEnabled())
+                        action.doClick(0)
+                    }
+                    waitFor("Dialog closed", 10.seconds) {
+                        withContext(OnDispatcher.EDT) { !dialog.isShowing() }
+                    }
+                }
                 fun capture(
                     name: String,
                     target: com.intellij.driver.sdk.ui.remote.Component,
@@ -201,7 +215,7 @@ priv fn invoice() -> u64 {
                             }
                             capture("installed", component)
                         }
-                        button("Cancel").click()
+                        closeDialog(settings, button("Cancel").component)
                     }
                     if (
                         System.getenv("BLOOD_DEBUG_TEST") == "true" || System.getenv("CI") == "true"
@@ -392,12 +406,18 @@ priv fn invoice() -> u64 {
                             )
                             .shouldBe(present)
                         capture("signature", component)
-                        button("Preview Changes").click()
+                        closeDialog(
+                            driver.cast(component, Window::class),
+                            button("Preview Changes").component,
+                        )
                     }
                     ui.dialog(title = "Change Signature") {
                         button("Refactor").shouldBe(present)
                         capture("preview", component)
-                        button("Refactor").click()
+                        closeDialog(
+                            driver.cast(component, Window::class),
+                            button("Refactor").component,
+                        )
                     }
                     waitFor("Declaration migrated", 60.seconds) {
                         pricing.text.contains("total(move quantity: Vec<u64>, mut price: u64)")
@@ -491,7 +511,7 @@ priv fn invoice() -> u64 {
                         kind.getSelectedItem() == "Workspace"
                     }
                     capture("workspace", component)
-                    button("Cancel").click()
+                    closeDialog(driver.cast(component, Window::class), button("Cancel").component)
                 }
             }
     }
