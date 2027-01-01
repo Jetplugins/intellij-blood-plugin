@@ -174,7 +174,14 @@ class Completion : CompletionContributor(), com.intellij.openapi.project.DumbAwa
                     result: CompletionResultSet,
                 ) {
                     val place = parameters.position.parent
-                    val member = place.prevCode()?.text == "."
+                    val previous = place.prevCode()?.text
+                    if (previous == "@") {
+                        result.addElement(
+                            LookupElementBuilder.create("sealed")
+                                .withTailText("  trait, service or struct", true)
+                        )
+                    }
+                    val member = previous == "."
                     if (!member)
                         for (s in keywords + primitives) result.addElement(
                             LookupElementBuilder.create(s).bold()
