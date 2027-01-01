@@ -43,6 +43,8 @@ class WorkspaceCorpusTest : BasePlatformTestCase() {
                     "blood-0.0.23" -> 6135
                     "blood-0.0.27" -> 6774
                     "blood-0.0.28" -> 6800
+                    "blood-0.0.29" -> 7018
+                    "blood-0.0.30" -> 7022
                     "bloodshot-corpus" -> 890
                     "thorn" -> 37
                     "bpack" -> 43

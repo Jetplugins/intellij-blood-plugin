@@ -1,4 +1,4 @@
-"""Bounded LLDB summaries for Blood 0.0.23, 0.0.27 and 0.0.28 on 64-bit little-endian targets."""
+"""Bounded LLDB summaries for Blood 0.0.23, 0.0.27, 0.0.28, 0.0.29 and 0.0.30 on 64-bit little-endian targets."""
 import json
 import lldb
 

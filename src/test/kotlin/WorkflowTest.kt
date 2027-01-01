@@ -186,6 +186,8 @@ fn add(id: u64, value: str)
         val compilers =
             listOfNotNull(
                     System.getenv("BLOOD_EXAMPLE_COMPILER") ?: detect().takeIf { it.isNotBlank() },
+                    System.getenv("BLOOD_UI_29"),
+                    System.getenv("BLOOD_UI_28"),
                     System.getenv("BLOOD_UI_27"),
                     System.getenv("BLOOD_UI_26"),
                 )
@@ -242,6 +244,8 @@ fn add(id: u64, value: str)
                         .getOrNull(1)
                 val previous =
                     when (version) {
+                        "0.0.30" -> "0.0.29"
+                        "0.0.29" -> "0.0.28"
                         "0.0.28" -> "0.0.27"
                         "0.0.27" -> "0.0.26"
                         "0.0.26" -> "0.0.23"
@@ -253,7 +257,10 @@ fn add(id: u64, value: str)
                     assertTrue(packages.size >= 128)
                     assertTrue("mcp.client" in packages)
                 }
-                if (version == "0.0.28") {
+                if (version in listOf("0.0.29", "0.0.30")) {
+                    assertTrue(packages.containsAll(listOf("bibtex", "epub", "s3.sigv4")))
+                }
+                if (version in listOf("0.0.28", "0.0.29", "0.0.30")) {
                     assertTrue(
                         packages.containsAll(listOf("crypto.awslc", "tls.awslc", "motion", "otel"))
                     )
