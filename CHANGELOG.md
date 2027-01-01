@@ -4,6 +4,14 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 2026.1.8 - 2027-01-01
+
+### Added
+
 - **Blood 0.0.29 and 0.0.30 support.** Install Blood 0.0.30 or a project’s pinned 0.0.29 toolchain in Settings. Build UI previews with matching sources for either version.
 - **Editor and testing.** Use completion for `@sealed` and generate isolated tests with `std.Log.Sim` when the compiler supports it.
 
