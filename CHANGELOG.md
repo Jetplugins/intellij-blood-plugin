@@ -4,16 +4,16 @@
 
 ### Added
 
-- Install Blood 0.0.30 or a project’s pinned 0.0.29 toolchain and build UI previews with matching sources.
-- Complete `@sealed` and generate isolated tests with `std.Log.Sim` when supported by the compiler.
+- **Blood 0.0.29 and 0.0.30 support.** Install Blood 0.0.30 or a project’s pinned 0.0.29 toolchain in Settings. Build UI previews with matching sources for either version.
+- **Editor and testing.** Use completion for `@sealed` and generate isolated tests with `std.Log.Sim` when the compiler supports it.
 
 ### Changed
 
-- Review missing `.Random` permissions for `crypto.awslc` when migrating to 0.0.29 or 0.0.30. Jump to the dependency or grant before deciding whether to allow access.
+- **Migration review.** Find missing `.Random` permissions for `crypto.awslc` when migrating to 0.0.29 or 0.0.30. Jump to the dependency or grant before deciding whether to allow access.
 
 ### Fixed
 
-- Navigate to the correct file and line when a borrow diagnostic includes an expression number before its source location.
+- **Borrow diagnostics.** Go to the correct file and line even when the compiler includes an expression number before the source location.
 
 ## 2026.1.7 - 2026-12-31
 
