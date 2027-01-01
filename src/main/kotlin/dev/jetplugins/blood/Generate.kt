@@ -129,7 +129,8 @@ internal fun BloodContext.generate() {
                             it.parent.children.filterIsInstance<NameNode>().size == 1
                     }
                 choose("Test function", functions.map { it.name }) { name ->
-                    val effects = declaredEffects(functions.single { it.name == name })
+                    val function = functions.single { it.name == name }
+                    val effects = declaredEffects(function)
                     val scenarios = mutableListOf(TestScenario.VALUE, TestScenario.REPEAT)
                     if (
                         "std.sys.Fs" in effects["needs"].orEmpty() &&
@@ -145,7 +146,17 @@ internal fun BloodContext.generate() {
                             else
                                 ask("Expected Blood expression")?.takeIf { it.isNotBlank() }
                                     ?: return@choose
-                        insert(raw.length, serviceTest(name, args, expected, effects, scenario))
+                        insert(
+                            raw.length,
+                            serviceTest(
+                                name,
+                                args,
+                                expected,
+                                effects,
+                                scenario,
+                                function.supportsLogSimulation(effects["needs"].orEmpty()),
+                            ),
+                        )
                     }
                 }
             }

@@ -54,4 +54,43 @@ class EffectInsightTest : BasePlatformTestCase() {
         com.intellij.psi.PsiDocumentManager.getInstance(project).commitDocument(doc)
         assertEquals(listOf("std.sys.Clock"), callEffects(f.names().last())["needs"])
     }
+
+    fun testLibraryAndLogSimulation() {
+        val needs = listOf("std.Log", "std.sim.Log")
+        assertTrue(testProviders(needs).isEmpty())
+        assertEquals(listOf("std.Log.Sim"), testProviders(needs, logSimulation = true))
+        val generated =
+            serviceTest("record", "", "1", mapOf("needs" to needs), TestScenario.VALUE, true)
+        assertTrue(generated.contains("provide { std.Log.Sim }"))
+        myFixture.enableInspections(EffectInspection())
+        for (bin in
+            listOfNotNull(System.getenv("BLOOD_EXAMPLE_COMPILER"), System.getenv("BLOOD_UI_29"))) {
+            project.tools().compiler = bin
+            try {
+                for ((namespace, symbol) in
+                    mapOf(
+                        "bibtex" to "parse",
+                        "epub" to "Metadata",
+                        "s3.sigv4" to "Scope",
+                        "std.sim.Log" to "events",
+                    )) {
+                    assertTrue(
+                        namespace,
+                        project.libraryMembers(namespace).any { it.name == symbol },
+                    )
+                }
+                val f =
+                    myFixture.configureByText(
+                        "use.blood",
+                        "fn record() needs { std.Log, std.sim.Log } {}\nfn caller() { <caret>record() }",
+                    )
+                myFixture.launchAction(
+                    myFixture.findSingleIntention("Provide isolated test services")
+                )
+                assertTrue(f.text, f.text.contains("provide { std.Log.Sim } { record() }"))
+            } finally {
+                project.tools().compiler = ""
+            }
+        }
+    }
 }

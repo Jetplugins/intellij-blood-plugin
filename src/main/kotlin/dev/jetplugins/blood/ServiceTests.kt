@@ -16,10 +16,11 @@ internal fun serviceTest(
     expected: String,
     effects: Map<String, List<String>>,
     scenario: TestScenario,
+    logSimulation: Boolean = false,
 ): String {
     val needs = effects["needs"].orEmpty()
     val disk = scenario == TestScenario.DISK || scenario == TestScenario.RECOVER
-    val providers = testProviders(needs, disk)
+    val providers = testProviders(needs, disk, logSimulation)
     require(needs.isEmpty() || providers.isNotEmpty()) {
         "Choose explicit providers for " + needs.joinToString() + " before generating this test."
     }

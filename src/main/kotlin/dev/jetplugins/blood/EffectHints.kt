@@ -32,17 +32,30 @@ internal fun declaredEffects(fn: NameNode): Map<String, List<String>> {
     }
 }
 
-internal fun testProviders(services: List<String>, diskFailure: Boolean = false): List<String> {
-    val all = mutableListOf<String>()
-    for (service in services.distinct()) when (service) {
+internal fun testProviders(
+    services: List<String>,
+    diskFailure: Boolean = false,
+    logSimulation: Boolean = false,
+): List<String> {
+    val all = linkedSetOf<String>()
+    for (service in services) when (service) {
+        "std.Log",
+        "std.sim.Log" -> if (logSimulation) all += "std.Log.Sim" else return emptyList()
         "std.sys.Clock" -> all += "std.sys.Clock.Fixed"
         "std.sys.Fs" ->
             if (diskFailure) all += listOf("std.sim.SimDisk", "std.sys.SimFs")
             else all += "std.sys.MemFs"
         else -> return emptyList()
     }
-    return all
+    return all.toList()
 }
+
+internal fun NameNode.supportsLogSimulation(needs: List<String>) =
+    needs.any { it == "std.Log" || it == "std.sim.Log" } &&
+        project.libraryMembers("std.Log").any { it.name == "Sim" }
+
+private fun NameNode.isolatedProviders(needs: List<String>) =
+    testProviders(needs, logSimulation = supportsLogSimulation(needs))
 
 internal fun callEffects(call: NameNode): Map<String, List<String>> {
     if (call.kind != null || call.nextCode()?.node?.elementType != T.ARGUMENTS) return emptyMap()
@@ -136,7 +149,7 @@ class EffectInspection : LocalInspectionTool() {
                 val fixes = mutableListOf<LocalQuickFix>(DeclareEffects())
                 if (
                     element.prevCode()?.text != "." &&
-                        testProviders(absent["needs"].orEmpty()).isNotEmpty()
+                        element.isolatedProviders(absent["needs"].orEmpty()).isNotEmpty()
                 )
                     fixes += ProvideTestEffects()
                 holder.registerProblem(
@@ -177,7 +190,7 @@ private class ProvideTestEffects : LocalQuickFix {
 
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
         val call = descriptor.psiElement as? NameNode ?: return
-        val services = testProviders(missingEffects(call)["needs"].orEmpty())
+        val services = call.isolatedProviders(missingEffects(call)["needs"].orEmpty())
         if (services.isEmpty() || call.prevCode()?.text == ".") return
         val doc = PsiDocumentManager.getInstance(project).getDocument(call.containingFile) ?: return
         val start = call.textOffset
