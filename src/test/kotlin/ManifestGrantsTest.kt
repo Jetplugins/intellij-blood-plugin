@@ -60,6 +60,27 @@ class ManifestGrantsTest : TestCase() {
         assertTrue(tls.detail.contains("allow_ffi"))
     }
 
+    fun testRandomCapabilityAppliesToOfficialDependenciesAndGrantDestinations() {
+        val manifest =
+            """Package {
+    // Dep { name: "crypto.awslc" }
+    deps: [
+        Dep { name: "crypto.awslc", source: .Blood, caps: [.Fs] } // .Random
+        Dep { name: "crypto.awslc", source: .Git { url: "https://example.org/crypto" } }
+        Dep { caps: [.Random, .Fs], name: "crypto.awslc" }
+        Dep { name: "crypto.awslc", source: .Path { path: "../backend" } }
+    ]
+    grants: [
+        Grant { via: ["http", "crypto.awslc"], source: .Blood }
+        Grant { via: ["crypto.awslc", "crypto"], source: .Blood }
+        Grant { via: ["crypto.awslc"], source: .Blood, caps: [.Fs, .Random] }
+    ]
+}"""
+        val rows = randomCapabilityIssues(manifest, File("package.blood"))
+        assertEquals(listOf(4, 10), rows.map { it.location?.line })
+        assertTrue(rows.all { ".Random" in it.detail })
+    }
+
     fun testStarter() {
         val manifest = ProjectKind.HTTP.files("sample").getValue("package.blood")
         assertEquals(3, manifestEdges(manifest).count { it.grant && it.source == "Blood" })

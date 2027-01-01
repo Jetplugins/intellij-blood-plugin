@@ -121,6 +121,50 @@ internal fun backendIssues(text: String, file: File): List<InsightRow> {
     return rows
 }
 
+// A grant authorizes its final via entry, not every package in the chain.
+internal fun randomCapabilityIssues(text: String, file: File): List<InsightRow> {
+    if ("crypto.awslc" !in text) return emptyList()
+    val rows = mutableListOf<InsightRow>()
+    var cursor = 0
+    var line = 1
+    for (edge in manifestEdges(text)) {
+        if (edge.source != null && edge.source != "Blood") continue
+        val lexer = BloodLexer().apply { start(text, edge.start, edge.end, 0) }
+        var depth = 0
+        var field = ""
+        var lastName = ""
+        var random = false
+        var offset = edge.start
+        while (lexer.tokenType != null) {
+            val token = lexer.tokenText
+            when {
+                token == "{" -> depth++
+                token == "}" -> depth--
+                depth != 1 -> Unit
+                token == "]" -> field = ""
+                token == "Random" && field == "caps" -> random = true
+                token == "via" || token == "name" || token == "caps" -> field = token
+                token.startsWith('"') && field == (if (edge.grant) "via" else "name") -> {
+                    lastName = token
+                    offset = lexer.tokenStart
+                }
+            }
+            lexer.advance()
+        }
+        if (random || lastName != "\"crypto.awslc\"") continue
+        while (cursor < offset) if (text[cursor++] == '\n') line++
+        rows +=
+            InsightRow(
+                file.name,
+                line.toString(),
+                if (edge.grant) "Grant for crypto.awslc" else "Dependency on crypto.awslc",
+                "Review access to system randomness. If you approve, add .Random to the existing caps list or add caps: [.Random] to this entry.",
+                BloodLocation(file.path, line, 1, "Missing .Random"),
+            )
+    }
+    return rows
+}
+
 internal fun migrationWorkspace(root: File, projectRoot: File): File? =
     generateSequence(root) { it.parentFile }
         .takeWhile { it.toPath().startsWith(projectRoot.toPath()) }
@@ -136,6 +180,7 @@ internal fun BloodContext.checkMigrationManifests(
     object : Task.Backgroundable(project, "Checking Blood manifests", true) {
             private val grants = mutableListOf<InsightRow>()
             private val backends = mutableListOf<InsightRow>()
+            private val capabilities = mutableListOf<InsightRow>()
 
             override fun run(indicator: ProgressIndicator) {
                 listOfNotNull(workspace, root.resolve("package.blood"))
@@ -144,7 +189,9 @@ internal fun BloodContext.checkMigrationManifests(
                         indicator.checkCanceled()
                         val text = it.readText()
                         grants += grantIssues(text, it)
-                        if (target == "0.0.28") backends += backendIssues(text, it)
+                        if (target != "0.0.27") backends += backendIssues(text, it)
+                        if (target == "0.0.29" || target == "0.0.30")
+                            capabilities += randomCapabilityIssues(text, it)
                     }
             }
 
@@ -169,6 +216,13 @@ internal fun BloodContext.checkMigrationManifests(
                             "Blood $target requires a source for every grant.\nOpen each grant and match its source to the dependency.",
                             grants,
                             listOf("Manifest", "Line", "Dependency path"),
+                        )
+                    else if (capabilities.isNotEmpty())
+                        explore(
+                            "Review Package Permissions",
+                            "Blood $target requires .Random for crypto.awslc.\nReview each entry before granting access.",
+                            capabilities,
+                            listOf("Manifest", "Line", "Affected entry"),
                         )
                     else onReady()
                 }

@@ -55,6 +55,26 @@ class MigrationDriverTest {
 """,
         )
 
+    @Test
+    fun reviewRandomCapability() =
+        review(
+            "Review Package Permissions",
+            "permissions",
+            """        Grant { via: ["storage", """,
+            """Package {
+    name: "hello"
+    entry: "hello.main"
+    toolchain: "0.0.28"
+    deps: [
+        Dep { name: "crypto.awslc", source: .Blood, allow_ffi: true }
+    ]
+    grants: [
+        Grant { via: ["storage", "crypto.awslc"], source: .Blood, allow_ffi: true }
+    ]
+}
+""",
+        )
+
     private fun review(title: String, scenario: String, second: String, manifest: String) {
         val root = Files.createTempDirectory("blood-ui").resolve("hello")
         Path.of("samples/hello").toFile().copyRecursively(root.toFile())
@@ -101,7 +121,7 @@ class MigrationDriverTest {
                         preview.shouldBe(present)
                         Thread.sleep(700)
                         captureDialog(
-                            "blood28-migration-$scenario",
+                            "blood30-migration-$scenario",
                             "Migrate Blood Compiler Version",
                         )
                         val action = driver.cast(preview.component, ServerCloseButton::class)
@@ -117,7 +137,7 @@ class MigrationDriverTest {
                             advance.doClick(0)
                         }
                         Thread.sleep(700)
-                        captureDialog("blood28-$scenario", title)
+                        captureDialog("blood30-$scenario", title)
                         val go =
                             driver.cast(button("Go to Source").component, ServerCloseButton::class)
                         driver.withContext(OnDispatcher.EDT) { go.doClick(0) }
