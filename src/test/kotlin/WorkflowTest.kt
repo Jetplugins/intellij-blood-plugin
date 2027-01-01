@@ -275,4 +275,20 @@ fn add(id: u64, value: str)
             }
         }
     }
+
+    fun testBorrowedSlotLocations() {
+        val sites =
+            conflictLocations(
+                "[access] rejected live_view: cannot mutate or move `cur` while view `slice` borrows it (borrowed at expr 5) — finish using `slice` first (demo:demo.read) at src/my file.blood:6:5 (expr 8)\n" +
+                    " --> src/my file.blood:6:5\n at src/my file.blood:5:17 (expr 5): `slice` borrows `cur` here"
+            )
+        assertEquals(listOf("src/my file.blood", "src/my file.blood"), sites.map { it.path })
+        assertEquals(listOf(6 to 5, 5 to 17), sites.map { it.line to it.column })
+        assertEquals("`slice` borrows `cur` here", sites.last().reason)
+        val escape =
+            conflictLocations(
+                "[access] rejected view_escapes: borrowed view (borrowed at expr 4) (demo:demo.escape) at src/a.blood:5:5 (expr 4)"
+            )
+        assertEquals("src/a.blood", escape.single().path)
+    }
 }

@@ -34,8 +34,15 @@ internal data class BloodLocation(
 }
 
 internal fun conflictLocations(detail: String): List<BloodLocation> {
-    val reason = detail.lineSequence().first().substringBefore(" at ").take(165)
-    return Regex("""\bat (.+?\.blood):(\d+):(\d+)(?: \(expr \d+\))?(?:: ([^\n]+))?""")
+    // The compiler may include "(borrowed at expr 5)" before the actual file location.
+    val reason =
+        detail
+            .lineSequence()
+            .first()
+            .substringBefore(" (borrowed at expr ")
+            .substringBefore(" at ")
+            .take(165)
+    return Regex("""\bat (?!expr \d+\))(.+?\.blood):(\d+):(\d+)(?: \(expr \d+\))?(?:: ([^\n]+))?""")
         .findAll(detail)
         .map {
             val (p, l, c, label) = it.destructured
