@@ -11,6 +11,8 @@ import java.util.zip.ZipFile
 internal object PreviewBuild {
     private val hashes =
         mapOf(
+            "0.0.30" to "1b5791c3b9250ccbdb58b9088da42429eff1aabea235282da04bb669cad0db5a",
+            "0.0.29" to "627f3d79509f7f37eab0da1bf6e8ec04515e49d11530c80a9b498f2e44a82055",
             "0.0.28" to "ee5151653b296d44cf1627741a0d6c4e5a50ca15e60ced19858770e3ddf0dbb1",
             "0.0.27" to "5b7a1e318ec20bdd27c6adfbd156d0f51f92f40fa785967058dd5dcd522e2798",
             "0.0.23" to "bc0fe6329c83aab441f5e5fcea87dcbbc5f133c969e964d1c0239fee79c71d97",
@@ -158,7 +160,11 @@ internal object PreviewBuild {
                 val frame = target.adapter(template, initial)
                 val manifest =
                     String(read("tools/ui-preview/package.blood"), Charsets.UTF_8).let {
-                        if (version == "0.0.27" || version == "0.0.28")
+                        if (
+                            version != "0.0.23" &&
+                                version != "0.0.26" &&
+                                "name: \"ui.tokens\"" !in it
+                        )
                             it.replace(
                                 "deps: [",
                                 """deps: [

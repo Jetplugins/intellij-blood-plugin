@@ -254,7 +254,7 @@ class PreviewDriverTest {
                             driver.withContext(OnDispatcher.EDT) {
                                 driver.cast(component, PreviewSettingsDialog::class).getTitle()
                             }
-                        captureDialog("blood28-settings", title)
+                        captureDialog("blood30-settings", title)
                         press(button("Cancel").component)
                     }
                 }

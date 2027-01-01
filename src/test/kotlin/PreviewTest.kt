@@ -9,7 +9,9 @@ class PreviewTest : TestCase() {
     fun testSupportedReleases() {
         assertEquals(release, PreviewBuild.versions.first())
         assertTrue(
-            PreviewBuild.versions.containsAll(listOf("0.0.23", "0.0.26", "0.0.27", "0.0.28"))
+            PreviewBuild.versions.containsAll(
+                listOf("0.0.23", "0.0.26", "0.0.27", "0.0.28", "0.0.29", "0.0.30")
+            )
         )
     }
 
@@ -80,6 +82,8 @@ class PreviewTest : TestCase() {
         for (bin in
             listOfNotNull(
                     System.getenv("BLOOD_EXAMPLE_COMPILER") ?: detect(),
+                    System.getenv("BLOOD_UI_29"),
+                    System.getenv("BLOOD_UI_28"),
                     System.getenv("BLOOD_UI_27"),
                     System.getenv("BLOOD_UI_26"),
                     System.getenv("BLOOD_UI_23"),

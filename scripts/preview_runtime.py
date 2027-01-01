@@ -7,10 +7,10 @@ import urllib.request
 
 root = Path(os.environ["RUNNER_TEMP"]) / "blood-ui"
 root.mkdir(exist_ok=True)
-archive = root / "28.zip"
-urllib.request.urlretrieve("https://codeload.github.com/anomalyco/blood/zip/refs/tags/v0.0.28", archive)
+archive = root / "30.zip"
+urllib.request.urlretrieve("https://codeload.github.com/anomalyco/blood/zip/refs/tags/v0.0.30", archive)
 with archive.open("rb") as source:
-    if hashlib.file_digest(source, "sha256").hexdigest() != "ee5151653b296d44cf1627741a0d6c4e5a50ca15e60ced19858770e3ddf0dbb1":
+    if hashlib.file_digest(source, "sha256").hexdigest() != "1b5791c3b9250ccbdb58b9088da42429eff1aabea235282da04bb669cad0db5a":
         raise ValueError("Blood UI source checksum mismatch")
 
 # Rust's LLVM distribution includes an LLD 23 wrapper on all three hosts.
