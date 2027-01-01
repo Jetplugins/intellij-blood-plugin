@@ -131,13 +131,18 @@ class PreviewDriverTest {
                     val canvas = x("//div[@accessiblename='Interactive Blood preview']")
                     val origin = canvas.component.getLocationOnScreen()
                     val robot = driver.new(PreviewRobot::class)
-                    driver.withContext(OnDispatcher.EDT) { frame.toFront() }
                     val window = driver.cast(component, PreviewFrame::class)
-                    // System notifications can leave the hosted Mac's IDE inactive.
-                    // Activate it through the exposed editor before sending the canvas click.
+                    val windowsRunner = System.getenv("RUNNER_OS") == "Windows"
+                    driver.withContext(OnDispatcher.EDT) {
+                        // The Windows runner console can cover even an active IDE.
+                        if (windowsRunner) window.setAlwaysOnTop(true)
+                        frame.toFront()
+                    }
+                    // Activate the IDE through the editor before sending a native canvas click.
                     if (
-                        System.getenv("RUNNER_OS") == "macOS" &&
-                            !driver.withContext(OnDispatcher.EDT) { window.isActive() }
+                        windowsRunner ||
+                            System.getenv("RUNNER_OS") == "macOS" &&
+                                !driver.withContext(OnDispatcher.EDT) { window.isActive() }
                     ) {
                         val location = editor.component.getLocationOnScreen()
                         robot.mouseMove(location.x + 110, location.y + 55)
@@ -197,6 +202,8 @@ class PreviewDriverTest {
                     robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
                     robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
                     ui.dialog(title = "Preview Control") {
+                        if (windowsRunner)
+                            driver.withContext(OnDispatcher.EDT) { window.setAlwaysOnTop(false) }
                         button("Update Source").shouldBe(present)
                         Thread.sleep(500)
                         captureDialog("preview-control", "Preview Control")
@@ -297,6 +304,8 @@ interface PreviewWindow {
 @Remote("java.awt.Window")
 interface PreviewFrame {
     fun isActive(): Boolean
+
+    fun setAlwaysOnTop(value: Boolean)
 }
 
 @Remote("javax.swing.JButton")
