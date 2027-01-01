@@ -266,10 +266,21 @@ fn add(id: u64, value: str)
                     )
                     assertFalse("crypto.openssl" in packages || "tls.openssl" in packages)
                 }
-                assertEquals(
-                    "false",
-                    command("rewrite", "--from", previous, "--to", version).field("applied"),
-                )
+                val windows = com.intellij.openapi.util.SystemInfo.isWindows
+                val rewrite =
+                    command(
+                        "rewrite",
+                        "--from",
+                        previous,
+                        "--to",
+                        version,
+                        expected = if (windows) 2 else 0,
+                    )
+                if (windows) {
+                    assertEquals("usage", rewrite.field("error"))
+                    assertTrue(rewrite.field("message").contains("requires Linux or macOS"))
+                    assertEquals(0, rewrite.getAsJsonArray("committed").size())
+                } else assertEquals("false", rewrite.field("applied"))
             } finally {
                 dir.deleteRecursively()
             }

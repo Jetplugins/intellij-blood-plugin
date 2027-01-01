@@ -99,7 +99,7 @@ pub fn main() {
             }
             .runIdeWithDriver()
             .useDriverAndCloseIde {
-                waitForProjectOpen(120.seconds)
+                waitForIndicators(120.seconds)
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = true)
                 fun capture(
                     name: String,

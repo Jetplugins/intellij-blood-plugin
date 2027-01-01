@@ -98,7 +98,7 @@ priv fn invoice() -> u64 {
             }
             .runIdeWithDriver()
             .useDriverAndCloseIde {
-                waitForProjectOpen(120.seconds)
+                waitForIndicators(120.seconds)
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
                 fun capture(
                     name: String,

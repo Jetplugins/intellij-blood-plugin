@@ -30,7 +30,7 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 **Manage Packages** uses the compiler’s offline catalog on 0.0.26 and later. On earlier versions use the direct name or source option where supported. Review the compiler’s dry run and requested privileges. Transitive grants, callbacks and dependencies with custom sources may require additional manifest edits. **Dependencies and Capabilities** lists explicit dependency paths and grants. Attach cached sources for this session from **Manage Packages**. Fetch them first if absent.
 
-**Migrate Blood Compiler Version** uses the configured target compiler's bundled migrations. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
+**Migrate Blood Compiler Version** uses the configured target compiler's bundled migrations. Blood 0.0.30 requires Linux or macOS for `blood rewrite`, including previews. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
 
 ### Moving a project to Blood 0.0.29 or 0.0.30
 
