@@ -6,7 +6,7 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 - **Language Guide** reads the topics shipped with the configured toolchain.
 - **Scratch Files and Examples** creates an editable temporary tab. Run a standalone program, select an expression such as `2u64 + 3u64`, or run a self-contained fenced Blood example. Short results appear beside the caret. The temporary program runs separately from the current package. Choose **Open runnable example** for six small programs covering views, integer constraints, enums, clocks, tasks and properties. Edit a tab, then choose **Run scratch file**. Save anything you want to keep.
-- **New Project → Blood** adds a command-line program, a property test, a native window and an HTTP service. The last two templates target Blood 0.0.28 and require external packages. Review the generated manifest before fetching packages. The UI template allows native callbacks. The HTTP template grants services access to the network and file system and serves on port 8080 when started.
+- **New Project → Blood** adds a command-line program, a property test, a native window and an HTTP service. The last two templates require external packages. Review the generated manifest before fetching packages. The UI template allows native callbacks. The HTTP template grants services access to the network and file system and serves on port 8080 when started.
 
 ## Code
 
@@ -32,11 +32,22 @@ Open a source file in a trusted package and use **Tools → Blood**. The active 
 
 **Migrate Blood Compiler Version** uses the configured target compiler's bundled migrations. Enter the original and target versions. Review the notes and source diff. Only supported text hunks within the selected package can be applied. File moves, cross-package rewrites and manual migration instructions require separate handling. Use Undo to revert the reviewed source edits. Run compiler checks and tests after upgrading dependencies.
 
+### Moving a project to Blood 0.0.29 or 0.0.30
+
+1. Open **Settings → Languages & Frameworks → Blood**. An unpinned project offers [Install Blood 0.0.30](screenshots/blood30-settings.png). Projects pinned to 0.0.29 can install that release directly. When upgrading a pinned project, select the target compiler executable and install its matching sources under **UI Previews**. On non-Windows ARM64 targets, Blood 0.0.30 requires upstream Clang 18+ or Apple Clang 17+.
+2. In a trusted checkout, choose **Tools → Blood → Projects → Migrate Blood Compiler Version**. [Check both versions](screenshots/blood30-migration.png) and select **Preview Migration**. Blood Pro runs the selected compiler's rewrite command with `BLOOD_TOOLCHAIN=local` so an old checkout pin does not block the preview. Other commands retain normal pin checks.
+3. If [Review Package Permissions](screenshots/blood30-permissions.png) opens, select an entry and choose **Go to Source**. Starting with 0.0.29, the official `crypto.awslc` package requires access to system randomness. Review the dependency or grant before adding `.Random` to its capabilities. Blood Pro never grants this access automatically. Review any older grant sources and removed backends too, then preview again.
+4. Review the compiler's proposed edits and manual migration notes. Use `blood rewrite --pass ffi-links` to preview conversion of legacy FFI link sections. Review the package lockfile and rerun `blood load .`, `blood check`, `blood lint` and `blood test`. For any pre-upgrade package update in a trusted checkout, use `BLOOD_TOOLCHAIN=local blood pkg update` with the target compiler.
+
+The [0.0.29 release notes](https://github.com/anomalyco/blood/releases/tag/v0.0.29) describe visibility changes to implementations and the new `@sealed` attribute. For functions that need `std.Log` or `std.sim.Log`, the test generator and **Provide isolated test services** quick fix use `std.Log.Sim` when the compiler catalog includes it. Run these tests natively. The VM can refuse host effects.
+
+[Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) also rejects rebinding a local while a view of its storage remains live. Use **Ownership and Borrows → Navigate compiler conflicts** to visit the reported source locations. Finish using the view before reassigning the local, or use a separate binding.
+
 ### Moving a project to Blood 0.0.28
 
 In **Settings → Languages & Frameworks → Blood**, [select the 0.0.28 compiler](screenshots/blood28-settings.png). If the install button shows a pinned version, browse to the 0.0.28 executable. For UI previews, install the matching sources under **UI Previews**.
 
-Choose **Tools → Blood → Projects → Migrate Blood Compiler Version**. [Check the current and target versions](screenshots/blood28-migration.png) and choose **Preview Migration**. The plugin uses the project pin when available and otherwise suggests 0.0.27. It checks the active package and enclosing workspace manifests smaller than 1 MiB before running the compiler.
+Choose **Tools → Blood → Projects → Migrate Blood Compiler Version**. [Check the current and target versions](screenshots/blood28-migration.png) and choose **Preview Migration**. The plugin uses the project pin when available. For an unpinned package, enter the version you are upgrading from. It checks the active package and enclosing workspace manifests smaller than 1 MiB before running the compiler.
 
 If [Review Removed Backends](screenshots/blood28-backends.png) opens, select a row and choose **Go to Source**. Replace the official `crypto.openssl` and `tls.openssl` dependencies with `crypto.awslc` and `tls.awslc` respectively. Review matching grant paths, `Sys` and `Live` providers, and native FFI permissions. The TLS backend also requires `.Fs` and `.Random`. Recheck the migration after editing. The plugin leaves these permission decisions to you.
 

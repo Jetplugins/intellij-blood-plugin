@@ -1,6 +1,6 @@
 # Blood Pro verification
 
-The compatibility baseline is IntelliJ Platform 252, Blood 0.0.28 and Red Hat LSP4IJ 0.21.0. The build uses JDK 21. Install JDK 25 as well for the separate IDE Starter process.
+The compatibility baseline is IntelliJ Platform 252, Blood 0.0.30 and Red Hat LSP4IJ 0.21.0. The build uses JDK 21. Install JDK 25 as well for the separate IDE Starter process.
 
 ## Reproduce
 
@@ -13,6 +13,12 @@ The compatibility baseline is IntelliJ Platform 252, Blood 0.0.28 and Red Hat LS
 For the four pinned checkouts, see [repository validation and feature comparison](comparison.md).
 
 ## Local results
+
+### Blood 0.0.29 and 0.0.30
+
+On macOS arm64, both release archives passed checksum verification and installation in a temporary directory. Each compiler passed the language server, LLDB, debugger adapter and native log simulation checks. The preview tests built Wasm with matching sources for both releases and exercised 0.0.23, 0.0.26, 0.0.27 and 0.0.28 as well. Dry runs with pinned manifests covered 0.0.28 → 0.0.29, 0.0.28 → 0.0.30 and 0.0.29 → 0.0.30.
+
+For the multi-version tests, set `BLOOD_EXAMPLE_COMPILER` and `BLOOD_RELEASE_ARCHIVE` to the 0.0.30 executable and archive. Set `BLOOD_UI_29` and `BLOOD_RELEASE_ARCHIVE_29` to the corresponding 0.0.29 files. Put the matching source ZIPs under `BLOOD_UI_ARCHIVES` as `30.zip` and `29.zip`. Set `BLOOD_CORPUS` to the extracted source directories separated by the platform path separator. Use `--rerun-tasks` when changing external fixtures.
 
 ### Memory use during editing
 
@@ -93,13 +99,13 @@ Gradle signed a protected local ZIP with a disposable certificate and the JetBra
 
 | Area | Current behavior | Remaining verification or work |
 | --- | --- | --- |
-| Parsing | Shared Grammar-Kit navigation and expression trees, syntax recovery, type inference, semantic coloring and LSP diagnostics | Both trees round-trip the 6,800 files from [Blood 0.0.28](https://github.com/anomalyco/blood/tree/c3b7430d145ebedb7248e0b92a86780d14c8c211), the 6,774 files from [Blood 0.0.27](https://github.com/anomalyco/blood/tree/635fdfc3b31d20361847ba01d5da6d3fd8193937) and the 7,105 files from the four earlier checkouts. The compiler is authoritative for ownership, effects, generated code and ambiguous types. |
+| Parsing | Shared Grammar-Kit navigation and expression trees, syntax recovery, type inference, semantic coloring and LSP diagnostics | Both trees round-trip the 7,022 files from [Blood 0.0.30](https://github.com/anomalyco/blood/tree/c28f09053cb2fdabfd3bd6ee6aa8222ad3614309), the 7,018 files from [Blood 0.0.29](https://github.com/anomalyco/blood/tree/e81cbcb1b714fe58b5f7105029795fb684385674), the 6,800 files from [Blood 0.0.28](https://github.com/anomalyco/blood/tree/c3b7430d145ebedb7248e0b92a86780d14c8c211), the 6,774 files from [Blood 0.0.27](https://github.com/anomalyco/blood/tree/635fdfc3b31d20361847ba01d5da6d3fd8193937) and the 7,105 files from the four earlier checkouts. The compiler is authoritative for ownership, effects, generated code and ambiguous types. |
 | Navigation | Reference search, Go to Class/Symbol, parameter info, call and type hierarchies, explicit trait implementations and cross-file references | A file-based declaration index serves exact name and type lookups. Broad completion, member resolution and implementation search can still enumerate project files on a cache miss. Generated declarations and dependency visibility remain partial. |
 | Packages | Qualified names, package entry points, member globs, path links, the project wizard, CLI tools, offline definition lookup and navigation into installed std.sig and pkg.sig | No automatic remote dependency source attachment. The signature catalog includes first-party packages even if absent from the current manifest. |
 | Refactoring | Rename, safe deletion of fields, unused parameters, companions, literal bindings and unused private declarations, expression and statement extraction, introduce variable/constant/parameter, private numeric function inlining, parameter table and caller migration, same-namespace moves and trait extraction | Structural edits show a diff. Extract Function requires compiler verification when the new signature declares effects. Generic captures, ownership transfers and ambiguous result types can prevent extraction. Coordinated operation renames are package-local. Changing a signature with `move` or `mut` requires an offline compiler check in an isolated package. Reordering preserves explicit modes at callers and rejects aliasing, dropped ownership parameters and effectful arguments. Public caller migration is package-local. Cross-package moves, generic constraints, complex trait methods, changing ownership modes and overlapping borrows remain limited. |
 | Inspections | Declaration, manifest, unused literal and simplification checks, quick fixes, optional saved-file Blood lint and live diagnostics | Compiler diagnostics supply the detailed type, ownership and capability checks. |
 | Formatting | Native code style and spacing, configurable external stdin/stdout formatter | The external service formats whole documents. A fixture verifies Unicode and quoted arguments. |
-| Debugging | Builds with symbols, launches LLDB DAP, maps canonical source paths and presents common scalar/container types | LLDB summaries have been checked against 64-bit little-endian layouts in Blood 0.0.23, 0.0.27 and 0.0.28. Unknown layouts fall back to LLDB. The live adapter test exercises a conditional breakpoint in a sibling file, reads two watches and steps out to main. UI Driver also sets a condition through the IDE breakpoint manager and adds a watch through the session tab. Manual entry in the popups, stepping through precompiled std sources and additional container layouts need coverage. |
+| Debugging | Builds with symbols, launches LLDB DAP, maps canonical source paths and presents common scalar/container types | LLDB summaries have been checked against 64-bit little-endian layouts in Blood 0.0.23, 0.0.27, 0.0.28, 0.0.29 and 0.0.30. Unknown layouts fall back to LLDB. The live adapter test exercises a conditional breakpoint in a sibling file, reads two watches and steps out to main. UI Driver also sets a condition through the IDE breakpoint manager and adds a watch through the session tab. Manual entry in the popups, stepping through precompiled std sources and additional container layouts need coverage. |
 | Distribution | ProGuard, descriptor, license and archive checks, local development ZIP and UI Driver fixture | The confirmed product code is `PBLOODPRO`. Activation with a real paid or trial entitlement, production signing and publication are pending. UI Driver uses the protected code with the paid descriptor removed only from its local fixture. |
 
 The GitHub workflow has no schedule. GitHub blocked all three jobs before startup on the initial branch push because of the organization’s billing limit. Linux and Windows results remain unknown. Windows support in Blood itself is experimental.
