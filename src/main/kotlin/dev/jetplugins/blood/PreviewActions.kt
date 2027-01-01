@@ -22,7 +22,24 @@ internal const val catalogName = "blood-pro-ui.toml"
 internal fun Project.uiCatalog() = basePath?.let { File(it, catalogName) }
 
 internal fun Project.relativeUi(file: VirtualFile) =
-    File(file.path).relativeToOrSelf(File(basePath ?: ".")).invariantSeparatorsPath
+    relativeUiPath(File(basePath ?: "."), File(file.path))
+
+internal fun relativeUiPath(root: File, file: File): String {
+    val relative = file.relativeToOrSelf(root)
+    // Avoid filesystem lookups for ordinary project files. A Windows short-name
+    // alias can make a local source look as if it were outside the project.
+    if (relative.startsWith("..")) {
+        try {
+            val base = root.toPath().toRealPath()
+            val source = file.toPath().toRealPath()
+            if (source.startsWith(base))
+                return base.relativize(source).toFile().invariantSeparatorsPath
+        } catch (_: java.io.IOException) {
+            // The file may have disappeared since the VFS query.
+        }
+    }
+    return relative.invariantSeparatorsPath
+}
 
 class UiPreviewSettings(private val project: Project) : BoundConfigurable("UI Previews") {
     private val s = project.tools()

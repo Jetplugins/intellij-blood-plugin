@@ -40,6 +40,37 @@ class PreviewTest : TestCase() {
         assertTrue(previewSource(app).contains("fn draw"))
     }
 
+    fun testCatalogUsesProjectRelativePathsThroughAliases() {
+        val project = java.nio.file.Files.createTempDirectory("blood ui ").toFile()
+        try {
+            val root = project.resolve("app").apply { mkdirs() }
+            val file = root.resolve("views/checklist.blood")
+            file.parentFile.mkdirs()
+            file.createNewFile()
+            val catalog =
+                """version = 1
+                [[preview]]
+                name = "Checklist"
+                file = "views/checklist.blood"
+            """
+            val alias =
+                if (com.intellij.openapi.util.SystemInfo.isWindows) root.resolve("views/..")
+                else
+                    java.nio.file.Files.createSymbolicLink(
+                            project.resolve("alias").toPath(),
+                            root.toPath(),
+                        )
+                        .toFile()
+            for (base in listOf(root, alias)) {
+                val path = relativeUiPath(base, file)
+                assertEquals("Checklist", uiVariants(catalog, path, "Model").single().name)
+            }
+            assertEquals("../other.blood", relativeUiPath(root, project.resolve("other.blood")))
+        } finally {
+            project.deleteRecursively()
+        }
+    }
+
     fun testVariants() {
         val catalog = File("samples/ui/blood-pro-ui.toml").readText()
         val variants = uiVariants(catalog, "preferences.blood", "Model")
