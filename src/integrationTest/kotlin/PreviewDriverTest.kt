@@ -50,7 +50,7 @@ class PreviewDriverTest {
             }
             .runIdeWithDriver()
             .useDriverAndCloseIde {
-                waitForIndicators(120.seconds)
+                waitForBloodProject()
                 openFile("checklist.blood", singleProject(), waitForCodeAnalysis = false)
                 ideFrame {
                     val editor = codeEditorForFile("checklist.blood")

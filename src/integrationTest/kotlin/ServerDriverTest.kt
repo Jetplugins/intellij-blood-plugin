@@ -65,7 +65,7 @@ exit 127
             }
             .runIdeWithDriver()
             .useDriverAndCloseIde {
-                waitForIndicators(120.seconds)
+                waitForBloodProject()
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = false)
                 ideFrame {
                     val frame = driver.cast(component, Window::class)

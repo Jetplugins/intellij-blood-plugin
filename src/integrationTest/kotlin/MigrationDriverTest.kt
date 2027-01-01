@@ -107,7 +107,7 @@ class MigrationDriverTest {
             }
             .runIdeWithDriver()
             .useDriverAndCloseIde {
-                waitForIndicators(120.seconds)
+                waitForBloodProject()
                 openFile("main.blood", singleProject(), waitForCodeAnalysis = true)
                 ideFrame {
                     val editor = codeEditorForFile("main.blood")
