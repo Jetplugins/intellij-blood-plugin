@@ -17,7 +17,9 @@ import java.security.MessageDigest
 
 val executableName
     get() = if (SystemInfo.isWindows) "blood.exe" else "blood"
-const val release = "0.0.28"
+const val release = "0.0.30"
+internal const val previousRelease = "0.0.29"
+internal val bundledChecksums = setOf(release, previousRelease)
 val managed
     get() = File(PathManager.getSystemPath(), "blood/toolchains/$release")
 
@@ -58,6 +60,8 @@ fun detect(): String =
         listOf(
             managed,
             File(System.getProperty("user.home"), ".blood/bin"),
+            File(managed.parentFile, previousRelease),
+            File(managed.parentFile, "0.0.28"),
             File(managed.parentFile, "0.0.27"),
             File(managed.parentFile, "0.0.26"),
             File(managed.parentFile, "0.0.23"),
@@ -168,18 +172,18 @@ internal fun projectPin(root: File?): String? {
 }
 
 object Installer {
-    fun install(indicator: ProgressIndicator): File =
-        installInto(indicator, managed) { archive ->
+    fun install(indicator: ProgressIndicator, version: String = release): File =
+        installInto(indicator, File(managed.parentFile, version), version) { archive ->
             try {
                 HttpRequests.request(
-                        "https://github.com/anomalyco/blood/releases/download/v$release/${archive.name}"
+                        "https://github.com/anomalyco/blood/releases/download/v$version/${archive.name}"
                     )
                     .connect { it.saveToFile(archive, indicator) }
             } catch (error: java.io.IOException) {
                 indicator.checkCanceled()
                 // Redirect errors can include the entire signed release URL.
                 throw java.io.IOException(
-                    "Could not download Blood $release from GitHub. Check your connection, proxy settings and disk space, then try again.",
+                    "Could not download Blood $version from GitHub. Check your connection, proxy settings and disk space, then try again.",
                     error,
                 )
             }
@@ -188,8 +192,10 @@ object Installer {
     internal fun installInto(
         indicator: ProgressIndicator,
         directory: File,
+        version: String = release,
         download: (File) -> Unit,
     ): File {
+        require(version in bundledChecksums) { "Unsupported Blood release" }
         val os =
             when {
                 SystemInfo.isMac -> "macos"
@@ -205,7 +211,7 @@ object Installer {
                 "amd64" -> "x86_64"
                 else -> error("Unsupported architecture")
             }
-        val name = "blood-$release-$os-$arch" + if (SystemInfo.isWindows) ".zip" else ".tar.gz"
+        val name = "blood-$version-$os-$arch" + if (SystemInfo.isWindows) ".zip" else ".tar.gz"
         val sha =
             javaClass.getResourceAsStream("/checksums.txt")!!.bufferedReader().useLines { lines ->
                 lines.firstOrNull { it.endsWith("  $name") }?.substringBefore(' ')
@@ -233,7 +239,7 @@ object Installer {
             check(java.util.HexFormat.of().formatHex(digest.digest()) == sha) {
                 "Incorrect checksum for $name"
             }
-            indicator.text = "Extracting Blood $release"
+            indicator.text = "Extracting Blood $version"
             val folder = File(tmp, "bin")
             val extractor =
                 if (SystemInfo.isWindows) Decompressor.Zip(archive.toPath())
@@ -316,10 +322,13 @@ class Toolchains(private val project: Project) : BoundConfigurable("Blood") {
 
                                 override fun run(indicator: ProgressIndicator) {
                                     binary =
-                                        if (version == release || configured.isBlank())
-                                            Installer.install(indicator)
-                                        else File(configured)
-                                    if (version != release) {
+                                        when {
+                                            version in bundledChecksums ->
+                                                Installer.install(indicator, version)
+                                            configured.isBlank() -> Installer.install(indicator)
+                                            else -> File(configured)
+                                        }
+                                    if (version !in bundledChecksums) {
                                         indicator.text = "Installing project toolchain $version"
                                         val cmd =
                                             GeneralCommandLine(

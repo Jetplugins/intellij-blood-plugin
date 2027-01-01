@@ -244,7 +244,7 @@ class PreviewDriverTest {
                     editor.setFocus()
                     driver.invokeAction("Blood.Settings", now = false, component = editor.component)
                     ui.dialog(title = "Settings", titleContains = true) {
-                        button("Install Blood 0.0.28…").shouldBe(present)
+                        button("Install Blood 0.0.30…").shouldBe(present)
                         val settings = driver.cast(component, Window::class)
                         driver.withContext(OnDispatcher.EDT) {
                             settings.setBounds(70, 75, 960, 700)

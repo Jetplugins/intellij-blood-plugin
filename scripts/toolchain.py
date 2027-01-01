@@ -10,7 +10,8 @@ os_name = {"Darwin":"macos","Windows":"windows","Linux":"linux"}[platform.system
 arch = {"amd64":"x86_64","x86_64":"x86_64","arm64":"arm64","aarch64":"arm64"}[platform.machine().lower()]
 extension = "zip" if os_name == "windows" else "tar.gz"
 checksums = {line.split()[1]: line.split()[0] for line in Path("src/main/resources/checksums.txt").read_text().splitlines()}
-version, = {filename.split("-")[1] for filename in checksums}
+versions = {filename.split("-")[1] for filename in checksums}
+version = max(versions, key=lambda v: tuple(map(int, v.split("."))))
 name = f"blood-{version}-{os_name}-{arch}.{extension}"
 dest = Path(os.environ["RUNNER_TEMP"]) / "blood"
 dest.mkdir(exist_ok=True)

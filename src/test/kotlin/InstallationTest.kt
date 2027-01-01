@@ -20,24 +20,31 @@ class InstallationTest : BasePlatformTestCase() {
                 "windows-x86_64.zip",
             )
         assertEquals(
-            platforms.map { "blood-$release-$it" }.toSet(),
+            setOf("0.0.30", "0.0.29")
+                .flatMap { version -> platforms.map { "blood-$version-$it" } }
+                .toSet(),
             entries.map { it.substringAfter("  ") }.toSet(),
         )
         assertTrue(entries.all { it.substringBefore("  ").matches(Regex("[0-9a-f]{64}")) })
     }
 
     fun testOfficialArchive() {
-        val archive = System.getenv("BLOOD_RELEASE_ARCHIVE")?.let { java.io.File(it) } ?: return
+        checkArchive(release, "BLOOD_RELEASE_ARCHIVE")
+        checkArchive(previousRelease, "BLOOD_RELEASE_ARCHIVE_29")
+    }
+
+    private fun checkArchive(expected: String, variable: String) {
+        val archive = System.getenv(variable)?.let { java.io.File(it) } ?: return
         val root = Files.createTempDirectory("blood-install").toFile()
         try {
             val binary =
-                Installer.installInto(EmptyProgressIndicator(), root.resolve(release)) {
+                Installer.installInto(EmptyProgressIndicator(), root.resolve(expected), expected) {
                     archive.copyTo(it)
                 }
             val process = ProcessBuilder(binary.path, "version").directory(root).start()
             val version = process.inputStream.bufferedReader().readText()
             assertEquals(0, process.waitFor())
-            assertTrue(version, version.contains("blood $release"))
+            assertTrue(version, version.contains("blood $expected"))
         } finally {
             root.deleteRecursively()
         }
