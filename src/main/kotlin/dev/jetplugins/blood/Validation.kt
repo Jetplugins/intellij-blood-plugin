@@ -9,6 +9,10 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
+// IntelliJ's project path can use Windows short names while the VFS uses long names.
+internal fun containsWorkspace(projectRoot: Path, workspace: Path): Boolean =
+    workspace.toRealPath().startsWith(projectRoot.toRealPath())
+
 /** Typecheck a proposed edit without saving over any of the user's documents. */
 fun checkProposal(proposals: Map<PsiFile, String>, requiresCompiler: Boolean = false): Boolean {
     val file = proposals.keys.first()
@@ -30,9 +34,6 @@ fun checkProposal(proposals: Map<PsiFile, String>, requiresCompiler: Boolean = f
         generateSequence(pkg) { it.parent }
             .firstOrNull { Files.isRegularFile(it.resolve("workspace.blood")) } ?: pkg
     val projectRoot = project.basePath?.let { Path.of(it) }
-    require(projectRoot != null && root.startsWith(projectRoot)) {
-        "Open the workspace root to validate this edit"
-    }
     val docs = FileDocumentManager.getInstance()
     val changed =
         docs.unsavedDocuments
@@ -51,6 +52,10 @@ fun checkProposal(proposals: Map<PsiFile, String>, requiresCompiler: Boolean = f
                     val indicator = ProgressManager.getInstance().progressIndicator
                     val temp = Files.createTempDirectory("blood-refactor")
                     try {
+                        if (projectRoot == null || !containsWorkspace(projectRoot, root)) {
+                            error = "Open the workspace root to validate this edit"
+                            return@Runnable
+                        }
                         Files.walk(root).use { paths ->
                             paths.forEach { path ->
                                 indicator.checkCanceled()

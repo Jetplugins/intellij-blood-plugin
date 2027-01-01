@@ -5,6 +5,26 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Files
 
 class RefactoringTest : BasePlatformTestCase() {
+    fun testValidationUsesRealWorkspaceBoundaries() {
+        val root = Files.createTempDirectory("blood project ")
+        try {
+            val project = Files.createDirectory(root.resolve("app"))
+            val pkg = Files.createDirectory(project.resolve("pkg"))
+            val sibling = Files.createDirectory(root.resolve("app-other"))
+            val alias = pkg.resolve("..")
+            assertTrue(containsWorkspace(alias, project))
+            assertTrue(containsWorkspace(alias, pkg))
+            assertFalse(containsWorkspace(alias, sibling))
+            assertFalse(containsWorkspace(project, project.resolve("../app-other")))
+            if (!com.intellij.openapi.util.SystemInfo.isWindows) {
+                val link = Files.createSymbolicLink(project.resolve("outside"), sibling)
+                assertFalse(containsWorkspace(project, link))
+            }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     private fun file(source: String) = myFixture.configureByText("test.blood", source) as BloodFile
 
     private val source = "namespace math\nfn twice(x: u64) -> u64 {\n    x + x\n}"

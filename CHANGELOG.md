@@ -11,6 +11,7 @@
 ### Fixed
 
 - **Windows toolchains.** Install and detect the compiler in the official Windows ZIP and use its bundled standard library and package signatures for code completion.
+- **Refactoring on Windows.** Blood Pro now recognizes the same workspace opened through short and long Windows paths, so you can apply reviewed changes without reopening the project.
 
 ## 2026.1.8 - 2027-01-01
 
