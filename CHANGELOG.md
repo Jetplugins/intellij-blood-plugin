@@ -6,9 +6,11 @@
 
 ### Changed
 
-- **GitHub distribution.** You can now download the Blood Pro plugin ZIP from [GitHub Releases](https://github.com/Jetplugins/intellij-blood-plugin/releases). This build has the same features and compatibility as 2026.1.8, including support for Blood 0.0.29 and 0.0.30.
+- **GitHub distribution.** You can now download the Blood Pro plugin ZIP from [GitHub Releases](https://github.com/Jetplugins/intellij-blood-plugin/releases). This release supports Blood 0.0.29 and 0.0.30.
 
 ### Fixed
+
+- **Windows toolchains.** Install and detect the compiler in the official Windows ZIP and use its bundled standard library and package signatures for code completion.
 
 ## 2026.1.8 - 2027-01-01
 

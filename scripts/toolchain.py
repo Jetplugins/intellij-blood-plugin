@@ -20,6 +20,11 @@ urllib.request.urlretrieve(f"https://github.com/anomalyco/blood/releases/downloa
 with archive.open("rb") as source:
     if hashlib.file_digest(source, "sha256").hexdigest() != checksums[name]:
         raise ValueError("Blood archive checksum mismatch")
-shutil.unpack_archive(archive,dest)
-with open(os.environ["GITHUB_PATH"],"a") as path:
-    print(dest, file=path)
+shutil.unpack_archive(archive, dest)
+binary = dest / ("bin/blood.exe" if os_name == "windows" else "blood")
+if not binary.is_file():
+    raise FileNotFoundError(f"Missing compiler in {name}: {binary}")
+with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path:
+    print(binary.parent, file=path)
+with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+    print(f"BLOOD_RELEASE_ARCHIVE={archive}", file=env)

@@ -32,7 +32,14 @@ class Libraries {
     fun members(binary: String, namespace: String): List<Entry> {
         if (binary.isBlank()) return emptyList()
         val home = File(binary).canonicalFile.parentFile ?: return emptyList()
-        val sources = listOf("std.sig", "pkg.sig").map { File(home, "share/skill/$it") }
+        val catalog =
+            if (
+                home.name.equals("bin", ignoreCase = true) &&
+                    File(home.parentFile, "share/blood/skill").isDirectory
+            )
+                File(home.parentFile, "share/blood/skill")
+            else File(home, "share/skill")
+        val sources = listOf("std.sig", "pkg.sig").map { File(catalog, it) }
         val current = sources.joinToString { it.path + ":" + it.lastModified() }
         if (stamp != current) {
             val index = linkedMapOf<String, MutableMap<String, Entry>>()

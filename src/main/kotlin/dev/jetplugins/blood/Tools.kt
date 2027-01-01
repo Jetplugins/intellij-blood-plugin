@@ -55,17 +55,22 @@ internal fun findExecutable(
 internal fun findBlood(installs: List<File>, path: String, preferPath: Boolean): String =
     findExecutable(executableName, path, installs, preferPath)?.absolutePath.orEmpty()
 
+// The Windows ZIP keeps bin/ and share/blood/ together under the install root.
+internal fun managedCompiler(root: File, windows: Boolean = SystemInfo.isWindows): File {
+    if (!windows) return root.resolve("blood")
+    val legacy = root.resolve("blood.exe")
+    return if (legacy.isFile) legacy else root.resolve("bin/blood.exe")
+}
+
 fun detect(): String =
     findBlood(
         listOf(
-            managed,
+            managedCompiler(managed).parentFile,
             File(System.getProperty("user.home"), ".blood/bin"),
-            File(managed.parentFile, previousRelease),
-            File(managed.parentFile, "0.0.28"),
-            File(managed.parentFile, "0.0.27"),
-            File(managed.parentFile, "0.0.26"),
-            File(managed.parentFile, "0.0.23"),
-        ),
+        ) +
+            listOf(previousRelease, "0.0.28", "0.0.27", "0.0.26", "0.0.23").map {
+                managedCompiler(File(managed.parentFile, it)).parentFile
+            },
         System.getenv("PATH").orEmpty(),
         nixOS,
     )
@@ -216,7 +221,7 @@ object Installer {
             javaClass.getResourceAsStream("/checksums.txt")!!.bufferedReader().useLines { lines ->
                 lines.firstOrNull { it.endsWith("  $name") }?.substringBefore(' ')
             } ?: error("No official build for $os $arch")
-        val target = File(directory, executableName)
+        val target = managedCompiler(directory)
         if (target.isFile) return target
         val root = directory.parentFile.toPath()
         Files.createDirectories(root)
@@ -240,18 +245,18 @@ object Installer {
                 "Incorrect checksum for $name"
             }
             indicator.text = "Extracting Blood $version"
-            val folder = File(tmp, "bin")
+            val folder = File(tmp, "distribution")
             val extractor =
                 if (SystemInfo.isWindows) Decompressor.Zip(archive.toPath())
                 else Decompressor.Tar(archive.toPath())
             extractor.extract(folder.toPath())
-            val bin = File(folder, executableName)
+            val bin = managedCompiler(folder)
             check(bin.isFile && (SystemInfo.isWindows || bin.setExecutable(true))) {
                 "Compiler missing in archive"
             }
             indicator.checkCanceled()
             Files.move(folder.toPath(), directory.toPath())
-            return target
+            return directory.resolve(bin.relativeTo(folder))
         } finally {
             tmp.deleteRecursively()
         }

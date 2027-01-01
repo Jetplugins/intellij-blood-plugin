@@ -28,6 +28,25 @@ class InstallationTest : BasePlatformTestCase() {
         assertTrue(entries.all { it.substringBefore("  ").matches(Regex("[0-9a-f]{64}")) })
     }
 
+    fun testWindowsDistributionAndCompletionData() {
+        val root = Files.createTempDirectory("Blood Windows ZIP ").toFile()
+        try {
+            val compiler = root.resolve("bin/blood.exe")
+            compiler.parentFile.mkdirs()
+            compiler.createNewFile()
+            assertEquals(compiler, managedCompiler(root, windows = true))
+            val catalog = root.resolve("share/blood/skill").apply { mkdirs() }
+            catalog.resolve("std.sig").writeText("layer std.Log.Sim: std.Log, std.sim.Log")
+            catalog.resolve("pkg.sig").writeText("fn bibtex.parse(src: str)")
+            val libraries = Libraries()
+            assertEquals("Sim", libraries.members(compiler.path, "std.Log").single().name)
+            assertEquals("parse", libraries.members(compiler.path, "bibtex").single().name)
+            assertEquals(root.resolve("blood"), managedCompiler(root, windows = false))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     fun testOfficialArchive() {
         checkArchive(release, "BLOOD_RELEASE_ARCHIVE")
         checkArchive(previousRelease, "BLOOD_RELEASE_ARCHIVE_29")

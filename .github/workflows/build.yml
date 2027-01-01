@@ -51,7 +51,19 @@ jobs:
           blood run
       - name: UI Driver on Linux
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' ./gradlew integrationTest
+        run: |
+          # Ubuntu 24.04 restricts user namespaces. Apply IntelliJ's JCEF profile
+          # only to the test IDE launcher so that Chromium can keep its sandbox.
+          if ! unshare --user --map-root-user true 2>/dev/null; then
+            sudo apparmor_parser -r <<EOF
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile blood-ui-idea "$GITHUB_WORKSPACE/out/ide-tests/cache/builds/IU-252.*/idea-IU-252.*/bin/idea" flags=(unconfined) {
+            userns,
+          }
+          EOF
+          fi
+          xvfb-run -a -s '-screen 0 1600x1000x24' ./gradlew integrationTest
       - name: UI Driver on native desktop
         env:
           BLOOD_DEBUG_TEST: ${{ runner.os == 'macOS' }}

@@ -1,6 +1,7 @@
 """Provision Blood's UI sources and LLVM Wasm linker for the three desktop runners."""
 import hashlib
 import os
+import platform
 from pathlib import Path
 import subprocess
 import urllib.request
@@ -12,6 +13,18 @@ urllib.request.urlretrieve("https://codeload.github.com/anomalyco/blood/zip/refs
 with archive.open("rb") as source:
     if hashlib.file_digest(source, "sha256").hexdigest() != "1b5791c3b9250ccbdb58b9088da42429eff1aabea235282da04bb669cad0db5a":
         raise ValueError("Blood UI source checksum mismatch")
+
+# Apple Clang on the macOS runner lacks the WebAssembly backend.
+if platform.system() == "Darwin":
+    prefix = subprocess.check_output(["brew", "--prefix", "llvm@23"], text=True).strip()
+    clang = Path(prefix) / "bin" / "clang"
+    if not clang.is_file():
+        subprocess.run(["brew", "install", "llvm@23"], check=True)
+    targets = subprocess.check_output([clang, "--print-targets"], text=True)
+    if "wasm32" not in targets:
+        raise RuntimeError(f"{clang} does not support wasm32")
+    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+        print(f"BLOOD_CC={clang}", file=env)
 
 # Rust's LLVM distribution includes an LLD 23 wrapper on all three hosts.
 subprocess.run(["rustup", "toolchain", "install", "1.100.1", "--profile", "minimal"], check=True)
