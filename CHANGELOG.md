@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- **Structure view.** When a declaration is incomplete and its first token is missing, the Structure tool window now shows a fallback icon.
+
 ## 2026.1.9 - 2027-01-02
 
 ### Changed
