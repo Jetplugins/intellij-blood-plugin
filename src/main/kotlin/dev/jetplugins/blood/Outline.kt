@@ -64,7 +64,7 @@ internal class OutlineNode(element: PsiElement) : PsiTreeElementBase<PsiElement>
                     T.TEST_CASE -> Nodes.Test
                     T.FUNCTION -> Nodes.Function
                     T.DECLARATION ->
-                        when (item.firstChild.text) {
+                        when (item?.firstChild?.text) {
                             "service",
                             "trait" -> Nodes.Interface
                             "enum" -> Nodes.Enum

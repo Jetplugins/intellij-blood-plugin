@@ -15,8 +15,8 @@ kotlin {
     sourceSets.main { kotlin.srcDir("vendor/bloodlines") }
     jvmToolchain(21)
     compilerOptions {
-        // IntelliJ 2025.2 reads coroutine debug metadata version 1.
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
+        // Use Kotlin 2.5's lowest supported API level. IntelliJ supplies the runtime.
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
         jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
     }
 }

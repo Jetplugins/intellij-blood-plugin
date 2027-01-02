@@ -97,7 +97,7 @@ internal object MemberTypes {
         repeat(20) {
             val next = last.nextCode()
             when {
-                next?.node?.elementType == T.ARGUMENTS -> last = next
+                next != null && next.node?.elementType == T.ARGUMENTS -> last = next
                 next?.text == "." && next.nextCode() is NameNode -> last = next.nextCode()!!
                 else -> return expression(last, visible, depth + 1)
             }
